@@ -37,8 +37,13 @@ body{box-sizing:border-box;min-height:100%;height:auto}
  #az-utility{grid-area:utility;margin:0}
  .az-preview{grid-area:preview;margin:0}
 }
+
+/* Keep potentially destructive Restart away from the gameplay thumb area. */
+#az-restart{position:fixed;z-index:9999;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));background:#381b2a;color:#ffe0e2;border:1px solid #f18c9c;border-radius:6px;min-height:44px;padding:6px 10px;font:700 12px monospace;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#az-restart:focus-visible{outline:2px solid #fff}
+@media (pointer:coarse),(max-width:700px){body{padding-top:52px}}
 </style></head><body><canvas id="g" width="960" height="540"></canvas>
-<div id="t" role="group" aria-label="Game controls"><div class="az-move" role="group" aria-label="Movement controls"><button type="button" data-k="l" aria-label="Move left">◀</button><button type="button" data-k="r" aria-label="Move right">▶</button></div><div class="az-actions" role="group" aria-label="Jump and bolt controls"><button type="button" data-k="j" aria-label="Jump">▲ JUMP</button><button type="button" data-k="f" aria-label="Fire bolt">⚡ BOLT</button></div></div><div id="az-utility" role="group" aria-label="Secondary game controls"><button type="button" data-k="x" aria-label="Restart game">↻ Restart</button><button type="button" data-k="m" aria-label="Toggle music">♪ Music</button></div><label class="az-preview" style="font:14px monospace">Stage preview: <select id="stagePreview"></select> <button id="previewGo">Play stage</button> <label><input type="checkbox" id="pvPow"> start with Bolt Power</label></label>
+<div id="t" role="group" aria-label="Game controls"><div class="az-move" role="group" aria-label="Movement controls"><button type="button" data-k="l" aria-label="Move left">◀</button><button type="button" data-k="r" aria-label="Move right">▶</button></div><div class="az-actions" role="group" aria-label="Jump and bolt controls"><button type="button" data-k="j" aria-label="Jump">▲ JUMP</button><button type="button" data-k="f" aria-label="Fire bolt">⚡ BOLT</button></div></div><div id="az-utility" role="group" aria-label="Secondary game controls"><button type="button" data-k="m" aria-label="Toggle music">♪ Music</button></div><button id="az-restart" type="button" data-k="x" aria-label="Restart game">↻ Restart</button><label class="az-preview" style="font:14px monospace">Stage preview: <select id="stagePreview"></select> <button id="previewGo">Play stage</button> <label><input type="checkbox" id="pvPow"> start with Bolt Power</label></label>
 <script>
 (()=>{'use strict';
 const W=960,H=540,G=470,S=3,cv=document.getElementById('g'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;
@@ -256,14 +261,21 @@ function fire(){if(mode!='play'||p.pw<2||fcd>0)return;bolts.push({x:p.x+(p.f>0?p
 const KM={a:'l',arrowleft:'l',d:'r',arrowright:'r',w:'j',arrowup:'j',' ':'j',r:'x',m:'m',f:'f',k:'f',v:'v',p:'p'};
 // Keep separate pointer and keyboard holds so jump and movement can coexist.
 const azPointers=new Map(),azKeyboard=new Map(),azHold=k=>k==='l'||k==='r'||k==='j';
-const azButtons=[...document.querySelectorAll('#t button[data-k],#az-utility button[data-k]')];
+const azButtons=[...document.querySelectorAll('#t button[data-k],#az-utility button[data-k],#az-restart')];
 function azHeld(k){return [...azPointers.values(),...azKeyboard.values()].includes(k)}
 function azSetHeld(k,on){key(k,on?1:0);const b=azButtons.find(b=>b.dataset.k===k);if(b)b.dataset.held=String(on)}
 function azRelease(id){if(!azPointers.has(id))return;const k=azPointers.get(id);azPointers.delete(id);if(azHold(k)&&!azHeld(k))azSetHeld(k,false)}
 function azClear(){azPointers.clear();azKeyboard.clear();K.l=K.r=K.j=0;jq=0;for(const b of azButtons)b.dataset.held='false';if(mode==='play')paused=1}
 addEventListener('keydown',e=>{const raw=e.key.toLowerCase(),k=KM[raw];if(k){e.preventDefault();if(!e.repeat){if(azHold(k)){const was=azHeld(k);azKeyboard.set(raw,k);if(!was)azSetHeld(k,true)}else key(k,1)}}else if(raw==='enter'){act();go()}});
 addEventListener('keyup',e=>{const raw=e.key.toLowerCase();if(azKeyboard.has(raw)){const k=azKeyboard.get(raw);azKeyboard.delete(raw);if(!azHeld(k))azSetHeld(k,false)}});
-azButtons.forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);if(azHold(k)){const was=azHeld(k);azPointers.set(e.pointerId,k);if(!was)azSetHeld(k,true)}else key(k,1)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,e=>azRelease(e.pointerId)));b.addEventListener('click',e=>{if(e.detail===0&&!azHold(k))key(k,1)})});
+azButtons.forEach(b=>{const k=b.dataset.k;
+ if(k==='x'){
+  // Restart only after a deliberate click and confirmation, never pointer-down.
+  b.addEventListener('click',()=>{
+   if(['title','over','win'].includes(mode)||window.confirm("Restart Azul's Adventure? Your current run will be lost."))key('x',1);
+  });return;
+ }
+ b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);if(azHold(k)){const was=azHeld(k);azPointers.set(e.pointerId,k);if(!was)azSetHeld(k,true)}else key(k,1)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,e=>azRelease(e.pointerId)));b.addEventListener('click',e=>{if(e.detail===0&&!azHold(k))key(k,1)})});
 addEventListener('blur',azClear);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)azClear()});
 cv.addEventListener('pointerdown',()=>{if(paused){paused=0;return}if(mode=='title'||mode=='over'||mode=='win'||mode=='rescued')go()});
