@@ -1,0 +1,19 @@
+.game-body {
+  background: radial-gradient(circle at top, #ff00ff33, #050010, black);
+  color: #fff;
+  text-align: center;
+  font-family: 'Press Start 2P';
+  padding: 20px;
+}
+
+.game-title {
+  color: #00f2ff;
+  text-shadow: 0 0 15px #00f2ff;
+}
+
+canvas {
+  background: #000;
+  border: 3px solid #00f2ff;
+  box-shadow: 0 0 20px #00f2ff;
+  margin-top: 20px;
+}

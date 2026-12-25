@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acevedo's Mini Arcade</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<h1>🎮 Acevedo's Mini Arcade</h1>
+
+<h2>🎱 Magic 8-Ball</h2>
+
+<div class="container">
+
+    <input type="text" id="name" placeholder="Enter your name (optional)">
+    <input type="text" id="question" placeholder="Ask a Yes/No question">
+
+    <button id="askButton">Ask the 8-Ball</button>
+
+    <div class="ball-container">
+        <div id="ball" class="ball">
+            <div class="inner-circle">
+                <span class="number-8">8</span>
+            </div>
+        </div>
+    </div>
+
+    <p id="output"></p>
+
+</div>
+
+<h2 style="margin-top: 40px;">🕹 Select a Game</h2><a class="link-btn" href="index.html">Return to Arcade</a>
+
+<div class="game-links">
+    <a href="snake.html" class="link-btn">🐍 Snake</a>
+    <a href="tictactoe.html" class="link-btn">❌⭕ Tic Tac Toe</a>
+    <a href="pong.html" class="link-btn">🏓 Pong</a>
+    <a href="flappy.html" class="link-btn">🐦 Flappy Bird</a>
+</div>
+
+<audio id="shakeSound" src="https://assets.mixkit.co/active_storage/sfx/2930/2930-preview.mp3"></audio>
+
+<script src="script.js"></script>
+</body>
+</html>
