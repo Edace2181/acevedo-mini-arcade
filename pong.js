@@ -117,11 +117,34 @@ function resetBall() {
   ball.velY = 3;
 }
 
-canvas.addEventListener("mousemove", (event) => {
-  let rect = canvas.getBoundingClientRect();
-  let mouseY = event.clientY - rect.top;
-  player.y = Math.max(0, Math.min(canvas.height-paddleHeight, mouseY - paddleHeight / 2));
+// Convert screen coordinates to original canvas coordinates so both
+// desktop mouse movement and finger drags work at any viewport size.
+function movePlayerPaddle(clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const innerHeight = canvas.clientHeight;
+  if (!innerHeight) return;
+  const y = (clientY - rect.top - canvas.clientTop) * canvas.height / innerHeight;
+  player.y = Math.max(0, Math.min(canvas.height - paddleHeight, y - paddleHeight / 2));
+}
+
+let activePointer = null;
+canvas.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.pointerType === "mouse") return;
+  activePointer = event.pointerId;
+  canvas.setPointerCapture(event.pointerId);
+  movePlayerPaddle(event.clientY);
 });
+canvas.addEventListener("pointermove", event => {
+  if (event.pointerType === "mouse" || event.pointerId === activePointer) {
+    movePlayerPaddle(event.clientY);
+  }
+});
+function endPaddleDrag(event) {
+  if (event.pointerId === activePointer) activePointer = null;
+}
+canvas.addEventListener("pointerup", endPaddleDrag);
+canvas.addEventListener("pointercancel", endPaddleDrag);
+canvas.addEventListener("lostpointercapture", endPaddleDrag);
 
 function gameLoop() {
   update();

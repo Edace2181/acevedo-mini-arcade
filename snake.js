@@ -2,11 +2,13 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 let snake, food, dx, dy, gameLoop, speed;
+let pendingDirection = null;
 
 function initSnakeGame() {
   snake = [{x: 200, y: 200}];
   dx = 20;
   dy = 0;
+  pendingDirection = null;
   food = randomFood();
   speed = 200;
 
@@ -15,6 +17,10 @@ function initSnakeGame() {
 }
 
 function drawSnakeGame() {
+  if (pendingDirection) {
+    [dx, dy] = pendingDirection;
+    pendingDirection = null;
+  }
   ctx.fillStyle = "#000";
   ctx.fillRect(0,0,400,400);
 
@@ -63,11 +69,33 @@ function randomFood() {
   return {...(free[Math.floor(Math.random()*free.length)] || {x:0,y:0}),kind:Math.floor(Math.random()*4)};
 }
 
+// Keyboard and touch use one direction queue. Validate against the
+// last actual movement so two taps between ticks cannot reverse the snake.
+function queueSnakeDirection(key) {
+  if (key === "ArrowUp" && dy === 0) pendingDirection = [0, -20];
+  if (key === "ArrowDown" && dy === 0) pendingDirection = [0, 20];
+  if (key === "ArrowLeft" && dx === 0) pendingDirection = [-20, 0];
+  if (key === "ArrowRight" && dx === 0) pendingDirection = [20, 0];
+}
+
 document.addEventListener("keydown", e => {
-  if (e.key === "ArrowUp" && dy === 0){dx = 0; dy = -20;}
-  if (e.key === "ArrowDown" && dy === 0){dx = 0; dy = 20;}
-  if (e.key === "ArrowLeft" && dx === 0){dx = -20; dy = 0;}
-  if (e.key === "ArrowRight" && dx === 0){dx = 20; dy = 0;}
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    queueSnakeDirection(e.key);
+  }
+});
+
+document.querySelectorAll(".snake-touch-controls [data-direction]").forEach(button => {
+  button.addEventListener("pointerdown", e => {
+    if (e.isPrimary && (e.pointerType !== "mouse" || e.button === 0)) {
+      e.preventDefault();
+      queueSnakeDirection(button.dataset.direction);
+    }
+  });
+  // Keep keyboard and assistive-technology activation accessible.
+  button.addEventListener("click", e => {
+    if (e.detail === 0) queueSnakeDirection(button.dataset.direction);
+  });
 });
 
 function resetSnakeGame() {

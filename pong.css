@@ -17,3 +17,28 @@ canvas {
   box-shadow: 0 0 20px #00f2ff;
   margin-top: 20px;
 }
+
+
+/* The game fits small screens; only the playfield captures finger drags. */
+.game-body #pong {
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  max-width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pong-touch-hint {
+  max-width: 90vw;
+  margin: 14px 0 0;
+  font: 15px/1.5 Arial, sans-serif;
+  color: #c1e9f2;
+}
+@media (pointer: fine) and (min-width: 701px) {
+  .pong-touch-hint { display: none; }
+}
+@media (max-width: 700px) {
+  body.game-body { padding: 12px; }
+  .game-body #pong { margin-top: 8px; }
+}
