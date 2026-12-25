@@ -135,7 +135,7 @@ function trapPoints(){return traps.flatMap(([x,y,r],i)=>Array.from({length:5},(_
 let li=0,mode='title',fr=0,cam=0,lives=3,cb=0,tot=0,ups=0,starT=0,cd=0,L,pl,bl,co,en,sh,pt,cpx,bo,bf=0,wd=0,shk=0,lever,bridge,gs,item,pus=[],bolts=[],fcd=0,fx=[],scan=0,paused=0,coy=0,springs=[],gey=[];
 const p={x:70,y:380,w:36,h:44,vx:0,vy:0,on:0,inv:0,f:1,pw:0},K={l:0,r:0,j:0};let jq=0;
 function fixC(a){const sol=pl.concat((L.pipes||[]).map(([x,h])=>({x,w:64,y:G-h,h})));return a.map(c=>{let ok=false,emb=false;for(const f of sol){if(c.x>f.x+4&&c.x<f.x+f.w-4&&c.y>f.y+4&&c.y<f.y+f.h)emb=true;if(c.x>=f.x-25&&c.x<=f.x+f.w+25&&c.y>=f.y-168&&c.y<=f.y-26)ok=true}if(ok&&!emb)return c;let best=null,bd=1e9;for(const f of sol){if(f.w<50)continue;const nx=Math.max(f.x+20,Math.min(f.x+f.w-20,c.x));if(sol.some(o=>nx>o.x+4&&nx<o.x+o.w-4&&f.y-45>o.y+4&&f.y-45<o.y+o.h))continue;const d=Math.abs(nx-c.x)+Math.abs(f.y-45-c.y)*.5;if(d<bd){bd=d;best={x:nx,y:f.y-45}}}if(best){c.x=best.x;c.y=best.y}return c})}
-function load(i){li=i;L=LV[i];pl=L.gr.map(([x,w])=>({x,y:G,w,h:90})).concat(L.le.map(([x,y,w])=>({x,y,w,h:20})));if(i%4===2)for(const f of pl)if(f.h===20){f.h=G+90-f.y;}bl=L.bl.map(([x,y],k)=>({x,y,u:0,bump:0,remaining:([{1:4,4:6,8:8},{1:6,4:4,10:8},{1:4,4:8,10:6},{1:4,2:6,6:8}][i%4][k]||1),star:L.st.includes(k),pu:(L.pu||[]).includes(k),directBolt:(i===0&&k===10)||(i>=4&&k===L.bolt),armorOnly:(i===0||i>=4)&&k===0}));// Keep overhead blocks within jump reach, with standing clearance.
+function load(i){azResetHolds();li=i;L=LV[i];pl=L.gr.map(([x,w])=>({x,y:G,w,h:90})).concat(L.le.map(([x,y,w])=>({x,y,w,h:20})));if(i%4===2)for(const f of pl)if(f.h===20){f.h=G+90-f.y;}bl=L.bl.map(([x,y],k)=>({x,y,u:0,bump:0,remaining:([{1:4,4:6,8:8},{1:6,4:4,10:8},{1:4,4:8,10:6},{1:4,2:6,6:8}][i%4][k]||1),star:L.st.includes(k),pu:(L.pu||[]).includes(k),directBolt:(i===0&&k===10)||(i>=4&&k===L.bolt),armorOnly:(i===0||i>=4)&&k===0}));// Keep overhead blocks within jump reach, with standing clearance.
 for(const b of bl){const ledges=L.le.filter(([x,y,w])=>b.x+22>=x+8&&b.x+22<=x+w-8&&b.y<y&&y-(b.y+44)<96);if(ledges.length){const y=Math.min(...ledges.map(a=>a[1]));b.y=y-44-96;}}
 for(const b of bl){if(L.gr.some(([x,w])=>b.x+22>=x&&b.x+22<=x+w)&&b.y+44>G-96)b.y=G-140;}
 co=fixC(L.co.map(([x,y])=>({x,y,got:0})));en=L.en.map(([x,a,b,v,kind])=>({x,y:440,a,b,v,kind, shell:0,kick:0,alive:1,dead:0}));if(i%4===2)for(const e of en){const f=pl.find(f=>e.x>=f.x&&e.x+30<=f.x+f.w);if(f)e.y=f.y-30;}pipes=(L.pipes||[]).map(([x,h,plant],i)=>({x,y:G-h,w:64,h,plant,alive:1,rise:0,phase:i*73}));clock=24000;bonus=0;springs=[];gey=[];if(i>=12&&i<16&&i%4!==2&&!L.boss)for(let k=0;k<L.gr.length-1;k++){const e=L.gr[k][0]+L.gr[k][1];if(L.gr[k][1]>300){springs.push({x:e-60,y:G-22});co.push({x:e-40,y:G-190,got:0})}}if(i>=20&&i<24&&i%4<2)for(let k=0;k<L.gr.length-1;k++){const e=L.gr[k][0]+L.gr[k][1];gey.push({x:e+((L.gr[k+1][0]-e)>>1)-20,ph:k*57})}sh=[];pt=[];item=null;pus=[];bolts=[];fx=[];cpx=0;starT=0;bf=0;wd=0;shk=0;gs=GOB(TH[i].pal);
@@ -155,11 +155,11 @@ const BUSH=mk(20,9,x=>{const l=(a,w,h)=>{x.fillStyle='#14501c';x.fillRect(a,9-h,
 function geyH(q){const c=(fr+q.ph)%240;return c<90?0:c<120?(c-90)*4:c<170?120:Math.max(0,120-(c-170)*3)}
 function hurt(f){if((!f&&(p.inv||starT))||mode!='play')return;if(p.pw&&!f){setPower(0);p.inv=110;p.vy=-7;sfx('hurt');pop(p.x,p.y-20,'POWER LOST!','#ff9cad');return}setPower(0);lives--;sfx('hurt');if(lives<=0){mode='over';return}p.x=cpx||70;p.y=(li%4===2?(pl.find(f=>p.x>=f.x&&p.x+36<=f.x+f.w)?.y||G)-p.h:350);p.vx=p.vy=0;p.inv=115;sh=[]}
 // ---------- update ----------
-function upd(){if(paused)return;fr++;if(mode=='card'){if(--cd<=0)mode='play';return}
+function upd(){if(paused)return;fr++;if(mode=='card'){if(--cd<=0){azResetHolds();mode='play'}return}
 if(mode=='clear'){if(--cd<=0){if(li<LV.length-1)load(li+1);else mode='win'}return}
-if(mode=='col'){bf++;bo.vy+=.5;bo.y+=bo.vy;shk=bf<40?4:0;pt.forEach(a=>{a.y-=1.2;a.t--});pt=pt.filter(a=>a.t>0);if(++wd>170){mode='rescue';p.inv=0;starT=0;p.on=1;p.f=1;K.l=K.r=K.j=0;sfx('clear')}return}
-if(mode=='boltwin'){bo.vy+=.4;bo.y+=bo.vy;if(++wd>65){bo=null;mode='rescue';p.x=2860;p.y=G-p.h;p.inv=0;starT=0;p.on=1;p.f=1;K.l=K.r=K.j=0;cam=L.w-W;sfx('clear')}return}
-if(mode=='rescue'){const d=K.r-K.l;p.x=Math.max(2840,Math.min(3090,p.x+d*4.5));if(d)p.f=d;if(p.x>=3000){mode='rescued';K.l=K.r=K.j=0;sfx('up')}return}
+if(mode=='col'){bf++;bo.vy+=.5;bo.y+=bo.vy;shk=bf<40?4:0;pt.forEach(a=>{a.y-=1.2;a.t--});pt=pt.filter(a=>a.t>0);if(++wd>170){mode='rescue';p.inv=0;starT=0;p.on=1;p.f=1;azResetHolds();sfx('clear')}return}
+if(mode=='boltwin'){bo.vy+=.4;bo.y+=bo.vy;if(++wd>65){bo=null;mode='rescue';p.x=2860;p.y=G-p.h;p.inv=0;starT=0;p.on=1;p.f=1;azResetHolds();cam=L.w-W;sfx('clear')}return}
+if(mode=='rescue'){const d=K.r-K.l;p.x=Math.max(2840,Math.min(3090,p.x+d*4.5));if(d)p.f=d;if(p.x>=3000){mode='rescued';azResetHolds();sfx('up')}return}
 if(mode!='play')return;
 if(--clock<=0){clock=24000;hurt(1);return}
 for(const t of pipes){if(!t.plant||!t.alive)continue;const near=p.x+p.w>t.x-24&&p.x<t.x+t.w+24;const cycle=(fr+t.phase)%240;const target=near?0:cycle<80?0:cycle<120?Math.min(48,(cycle-80)*2):cycle<190?48:Math.max(0,48-(cycle-190)*2);t.rise=near?0:target;if(t.rise&&ov(p,plantBox(t))){if(starT){t.alive=0;score+=200}else hurt()}}
@@ -265,7 +265,9 @@ const azButtons=[...document.querySelectorAll('#t button[data-k],#az-utility but
 function azHeld(k){return [...azPointers.values(),...azKeyboard.values()].includes(k)}
 function azSetHeld(k,on){key(k,on?1:0);const b=azButtons.find(b=>b.dataset.k===k);if(b)b.dataset.held=String(on)}
 function azRelease(id){if(!azPointers.has(id))return;const k=azPointers.get(id);azPointers.delete(id);if(azHold(k)&&!azHeld(k))azSetHeld(k,false)}
-function azClear(){azPointers.clear();azKeyboard.clear();K.l=K.r=K.j=0;jq=0;for(const b of azButtons)b.dataset.held='false';if(mode==='play')paused=1}
+// Release all transient input at scene boundaries without pausing the game.
+function azResetHolds(){azPointers.clear();azKeyboard.clear();K.l=K.r=K.j=0;jq=0;for(const b of azButtons)b.dataset.held='false'}
+function azClear(){azResetHolds();if(mode==='play')paused=1}
 addEventListener('keydown',e=>{const raw=e.key.toLowerCase(),k=KM[raw];if(k){e.preventDefault();if(!e.repeat){if(azHold(k)){const was=azHeld(k);azKeyboard.set(raw,k);if(!was)azSetHeld(k,true)}else key(k,1)}}else if(raw==='enter'){act();go()}});
 addEventListener('keyup',e=>{const raw=e.key.toLowerCase();if(azKeyboard.has(raw)){const k=azKeyboard.get(raw);azKeyboard.delete(raw);if(!azHeld(k))azSetHeld(k,false)}});
 azButtons.forEach(b=>{const k=b.dataset.k;
@@ -276,6 +278,9 @@ azButtons.forEach(b=>{const k=b.dataset.k;
   });return;
  }
  b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);if(azHold(k)){const was=azHeld(k);azPointers.set(e.pointerId,k);if(!was)azSetHeld(k,true)}else key(k,1)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,e=>azRelease(e.pointerId)));b.addEventListener('click',e=>{if(e.detail===0&&!azHold(k))key(k,1)})});
+// Window fallback releases pointers even when a browser ends a touch outside its button.
+addEventListener('pointerup',e=>azRelease(e.pointerId));
+addEventListener('pointercancel',e=>azRelease(e.pointerId));
 addEventListener('blur',azClear);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)azClear()});
 cv.addEventListener('pointerdown',()=>{if(paused){paused=0;return}if(mode=='title'||mode=='over'||mode=='win'||mode=='rescued')go()});
