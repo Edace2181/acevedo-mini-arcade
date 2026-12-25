@@ -5,8 +5,40 @@ canvas{width:min(100vw,calc((100vh - 84px)*16/9));aspect-ratio:16/9;image-render
 #t{display:flex;gap:8px;margin:8px;width:min(calc(100vw - 16px),960px)}
 #t button{flex:1;font:bold 18px monospace;padding:14px 2px;background:#173b68;color:#fff;border:3px solid #e8c25e;border-radius:8px;touch-action:none;user-select:none;-webkit-user-select:none}
 #t button:active{background:#2689c8}
+
+/* The two main control groups sit under separate thumbs. */
+body{box-sizing:border-box;min-height:100%;height:auto}
+#t{justify-content:space-between;gap:14px;margin:8px auto 3px;touch-action:none}
+#t .az-move,#t .az-actions{display:flex;gap:6px;min-width:0;flex:1;touch-action:none}
+#t .az-move{max-width:42%;justify-content:flex-start}
+#t .az-actions{max-width:50%;justify-content:flex-end}
+#t button{min-width:0;min-height:52px;box-sizing:border-box;white-space:nowrap;font-size:clamp(12px,3.4vw,18px);padding:10px 3px}
+#t .az-move button{font-size:24px}
+#t button[data-held="true"]{background:#2689c8}
+#t button:focus-visible,#az-utility button:focus-visible{outline:2px solid #fff}
+#az-utility{display:flex;gap:8px;justify-content:center;max-width:calc(100vw - 16px);margin:6px auto}
+#az-utility button{font:bold 12px monospace;min-height:44px;padding:5px 12px;background:#142b49;border:1px solid #75b9ef;color:#d8edff;border-radius:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.az-preview{max-width:calc(100vw - 16px);text-align:center;line-height:1.7;margin:4px}
+.az-preview select{max-width:100%}
+#t button,#az-utility button{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+@media (pointer:coarse),(max-width:700px){
+ body{min-height:100vh;min-height:100dvh;justify-content:center;padding:42px max(0px,env(safe-area-inset-right)) 10px max(0px,env(safe-area-inset-left))}
+ canvas{max-width:100%;width:min(100vw,calc((100dvh - 190px)*16/9))}
+ #t button{min-height:56px}
+ .az-return{left:max(4px,env(safe-area-inset-left)) !important;top:max(4px,env(safe-area-inset-top)) !important}
+}
+@media (pointer:coarse) and (orientation:landscape) and (min-width:560px) and (max-height:540px){
+ body{display:grid;grid-template-columns:minmax(104px,1fr) minmax(0,4fr) minmax(108px,1fr);grid-template-areas:"move board actions" "utility utility utility" "preview preview preview";gap:6px;align-content:start;align-items:center;justify-items:center;padding:34px max(5px,env(safe-area-inset-right)) 4px max(5px,env(safe-area-inset-left))}
+ canvas{grid-area:board;width:min(100%,calc((100dvh - 88px)*16/9))}
+ #t{display:contents}
+ #t .az-move{grid-area:move;max-width:none;width:100%}
+ #t .az-actions{grid-area:actions;max-width:none;width:100%;flex-direction:column}
+ #t button{min-height:48px;font-size:12px}
+ #az-utility{grid-area:utility;margin:0}
+ .az-preview{grid-area:preview;margin:0}
+}
 </style></head><body><canvas id="g" width="960" height="540"></canvas>
-<div id="t"><button data-k="l">◀</button><button data-k="j">▲ JUMP</button><button data-k="r">▶</button><button data-k="f" aria-label="Fire bolt">⚡ BOLT</button><button data-k="x">↻</button><button data-k="m">♪</button></div><label style="font:14px monospace">Stage preview: <select id="stagePreview"></select> <button id="previewGo">Play stage</button> <label><input type="checkbox" id="pvPow"> start with Bolt Power</label></label>
+<div id="t" role="group" aria-label="Game controls"><div class="az-move" role="group" aria-label="Movement controls"><button type="button" data-k="l" aria-label="Move left">◀</button><button type="button" data-k="r" aria-label="Move right">▶</button></div><div class="az-actions" role="group" aria-label="Jump and bolt controls"><button type="button" data-k="j" aria-label="Jump">▲ JUMP</button><button type="button" data-k="f" aria-label="Fire bolt">⚡ BOLT</button></div></div><div id="az-utility" role="group" aria-label="Secondary game controls"><button type="button" data-k="x" aria-label="Restart game">↻ Restart</button><button type="button" data-k="m" aria-label="Toggle music">♪ Music</button></div><label class="az-preview" style="font:14px monospace">Stage preview: <select id="stagePreview"></select> <button id="previewGo">Play stage</button> <label><input type="checkbox" id="pvPow"> start with Bolt Power</label></label>
 <script>
 (()=>{'use strict';
 const W=960,H=540,G=470,S=3,cv=document.getElementById('g'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;
@@ -222,13 +254,21 @@ function go(){act();if(mode=='title')newGame();else if(mode=='card')cd=0;else if
 function key(k,v){if(k=='l')K.l=v;if(k=='r')K.r=v;if(k=='j'){if(v){act();if(mode=='play'){if(!K.j)jq=8}else go()}K.j=v}if(v&&k=='x'){act();newGame()}if(v&&k=='m'){snd=!snd}if(v&&k=='f')fire();if(v&&k=='v')scan=!scan;if(v&&k=='p'&&mode=='play')paused=!paused}
 function fire(){if(mode!='play'||p.pw<2||fcd>0)return;bolts.push({x:p.x+(p.f>0?p.w:-12),y:p.y+22,vx:p.f*9,vy:-2,t:0});fcd=14;sfx('bolt')}
 const KM={a:'l',arrowleft:'l',d:'r',arrowright:'r',w:'j',arrowup:'j',' ':'j',r:'x',m:'m',f:'f',k:'f',v:'v',p:'p'};
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(KM[k]){e.preventDefault();if(!e.repeat)key(KM[k],1)}else if(k=='enter'){act();go()}});
-addEventListener('keyup',e=>{const k=KM[e.key.toLowerCase()];if(k&&k!='x'&&k!='m'&&k!='f'&&k!='v'&&k!='p')key(k,0)});
-document.querySelectorAll('#t button').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);key(k,1)});['pointerup','pointercancel'].forEach(n=>b.addEventListener(n,()=>{if(k!='x'&&k!='m')key(k,0)}))});
-addEventListener('blur',()=>{K.l=K.r=K.j=0;jq=0;if(mode=='play')paused=1});
+// Keep separate pointer and keyboard holds so jump and movement can coexist.
+const azPointers=new Map(),azKeyboard=new Map(),azHold=k=>k==='l'||k==='r'||k==='j';
+const azButtons=[...document.querySelectorAll('#t button[data-k],#az-utility button[data-k]')];
+function azHeld(k){return [...azPointers.values(),...azKeyboard.values()].includes(k)}
+function azSetHeld(k,on){key(k,on?1:0);const b=azButtons.find(b=>b.dataset.k===k);if(b)b.dataset.held=String(on)}
+function azRelease(id){if(!azPointers.has(id))return;const k=azPointers.get(id);azPointers.delete(id);if(azHold(k)&&!azHeld(k))azSetHeld(k,false)}
+function azClear(){azPointers.clear();azKeyboard.clear();K.l=K.r=K.j=0;jq=0;for(const b of azButtons)b.dataset.held='false';if(mode==='play')paused=1}
+addEventListener('keydown',e=>{const raw=e.key.toLowerCase(),k=KM[raw];if(k){e.preventDefault();if(!e.repeat){if(azHold(k)){const was=azHeld(k);azKeyboard.set(raw,k);if(!was)azSetHeld(k,true)}else key(k,1)}}else if(raw==='enter'){act();go()}});
+addEventListener('keyup',e=>{const raw=e.key.toLowerCase();if(azKeyboard.has(raw)){const k=azKeyboard.get(raw);azKeyboard.delete(raw);if(!azHeld(k))azSetHeld(k,false)}});
+azButtons.forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);if(azHold(k)){const was=azHeld(k);azPointers.set(e.pointerId,k);if(!was)azSetHeld(k,true)}else key(k,1)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,e=>azRelease(e.pointerId)));b.addEventListener('click',e=>{if(e.detail===0&&!azHold(k))key(k,1)})});
+addEventListener('blur',azClear);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)azClear()});
 cv.addEventListener('pointerdown',()=>{if(paused){paused=0;return}if(mode=='title'||mode=='over'||mode=='win'||mode=='rescued')go()});
 const preview=document.getElementById('stagePreview');if(preview){LV.forEach((a,i)=>{const o=document.createElement('option');o.value=i;o.textContent=a.n+' — '+a.t;preview.appendChild(o)});document.getElementById('previewGo').onclick=()=>{newGame();load(Number(preview.value));if(document.getElementById('pvPow').checked)setPower(2);};}load(0);mode='title';
 let last=0,acc=0;function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=16.667){upd();acc-=16.667}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 window.__az={count:()=>LV.length,draw,upd,p,K,load,hurt,fire,go,get:()=>({mode,li,lives,cb,L,bl,en,bo,lever,starT}),set:o=>{if(o.mode)mode=o.mode},jump:()=>{jq=1}};
 })();
-</script><a href="../../index.html" style="position:fixed;top:4px;left:4px;z-index:9999;background:#10213b;color:#fff;border:1px solid #75b9ef;border-radius:6px;padding:6px 10px;font:12px system-ui;text-decoration:none" onclick="return confirm('Return to Arcade? Unsaved progress may be lost.')">← Return to Arcade</a></body></html>
+</script><a class="az-return" href="../../index.html" style="position:fixed;top:4px;left:4px;z-index:9999;background:#10213b;color:#fff;border:1px solid #75b9ef;border-radius:6px;padding:6px 10px;font:12px system-ui;text-decoration:none" onclick="return confirm('Return to Arcade? Unsaved progress may be lost.')">← Return to Arcade</a></body></html>
