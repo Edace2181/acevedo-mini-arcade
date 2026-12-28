@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skybound Classic • The Ember Eggs | Acevedo Studios</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 40%,#263359,#0b1028 73%);display:grid;place-items:center;height:100vh;height:100dvh;color:#fff7da;font-family:system-ui,sans-serif}
+main{width:min(100vw,60vh);width:min(100vw,60dvh);aspect-ratio:3/5;position:relative;overflow:hidden;box-shadow:0 20px 100px #0009;touch-action:none;user-select:none;-webkit-user-select:none;container-type:inline-size}
+canvas{width:100%;height:100%;display:block}
+#ui{position:absolute;inset:0;text-align:center;pointer-events:none}
+button{font:800 3.65cqw system-ui;color:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation;border:1px solid #ffffff48;border-radius:4cqw;background:#141c40ed;padding:3cqw 5cqw;box-shadow:0 1cqw #0b1237;transition:filter .15s}
+button:hover,button:focus-visible{filter:brightness(1.19)}button:active{transform:translateY(2px)}button:disabled{opacity:.6;cursor:default}
+.primary{background:#ffda66;color:#2b1a33;box-shadow:0 1.3cqw #cd6b34;border:2px solid #fff2a3;font-size:4.3cqw}
+.panel{position:absolute;left:6%;right:6%;bottom:6%;padding:5cqw;border:1px solid #ffefce55;border-radius:6cqw;background:linear-gradient(#222d53f5,#101733fa);box-shadow:0 3cqw 7cqw #08133166}
+small{color:#94f3e1;font-weight:800;font-size:2.8cqw;letter-spacing:.36cqw;text-transform:uppercase}
+h2{font-size:6.2cqw;margin:1.3cqw 0;line-height:1.12}p{font-size:3.55cqw;line-height:1.45;margin:2cqw 0 4cqw;color:#f5eddd}
+.row{display:flex;justify-content:center;gap:2cqw;margin-top:3cqw}.row button{flex:1;padding-inline:1cqw}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:2.2cqw;margin:4cqw 0}.grid button{font-size:3cqw;padding:2cqw 0}.grid b{color:#ffd769;display:block;letter-spacing:.4cqw}
+#pause{position:absolute;right:3%;top:2%;padding:2cqw 3.4cqw}
+#notice{position:absolute;top:13%;left:0;width:100%;text-shadow:0 2px 3px #142244;font-size:4.5cqw;font-weight:900}
+@media(min-width:600px){main{border-radius:20px}}
+#pad{position:absolute;bottom:4%;width:96%;left:2%;display:flex;gap:2%;height:10%}
+#pad button{flex:1;padding:0;touch-action:none;-webkit-touch-callout:none;font-size:4cqw}
+#pad button:active{background:#528594}#pad button:nth-child(3){background:#278377}#pad button:nth-child(4){background:#b33b50}
+#use{position:absolute;right:4%;bottom:21%;display:none;background:#ffd867;color:#172447}
+button:focus-visible{outline:3px solid #79ffed;outline-offset:2px}
+#guide{display:none}
+@media(min-width:740px) and (min-aspect-ratio:6/5){
+ body{display:flex;align-items:center;justify-content:center;gap:clamp(16px,4vw,72px);overflow:hidden}
+ #guide{display:block;width:clamp(290px,27vw,380px);font:600 clamp(13px,1.9vh,17px)/1.4 system-ui;max-height:96dvh;overflow:auto;color:#fef4db}
+ #guide strong{display:block;font-size:1.7em;letter-spacing:-.04em}
+ #guide header{color:#69efdb;letter-spacing:.18em;font-size:.75em;margin-bottom:.5em}
+ #guide section{margin:1em 0;border:1px solid #ffffff25;background:#192344b8;border-radius:18px;padding:.3em 1em}
+ #guide div{display:flex;align-items:center;justify-content:space-between;padding:.7em 0;border-bottom:1px solid #ffffff18}
+ #guide div:last-child{border:0}
+ kbd{font:800 .91em system-ui;color:#ffdc78;background:#0a1230;border:1px solid #54628c;border-bottom-width:3px;padding:.2em .55em;border-radius:7px}
+ #guide footer{color:#b5c6e2;font-size:.88em}
+ #use:before{content:'E  ·  '}
+}
+</style>
+<main><canvas width="840" height="1400" aria-label="Skybound. Tap or press Space to flap. P pauses."></canvas><div id="ui"></div><div id="notice" aria-live="polite" style="pointer-events:none"></div></main><aside id="guide" aria-label="Keyboard controls"><header>SKYBOUND &nbsp; / &nbsp; KEYBOARD</header><strong>Flight controls</strong>
+<section><div>Flap <kbd>W &nbsp; ↑ &nbsp; Space</kbd></div><div>Fire <kbd>J &nbsp; / &nbsp; X</kbd></div><div>Pause <kbd>Esc &nbsp; / &nbsp; P</kbd></div><div>Choose <kbd>↑ ↓ &nbsp; Enter</kbd></div></section>
+<footer>Classic · Tap to flap. Fire when Talon is vulnerable.</footer></aside>
+<script>
+'use strict';
+const c=document.querySelector('canvas'),g=c.getContext('2d'),ui=document.querySelector('#ui'),notice=document.querySelector('#notice');
+g.scale(2,2);
+const {sin,cos,PI,abs,min,max,hypot}=Math,ink='#182043',cream='#fff5cf',gold='#ffcf48',aqua='#68fce7';
+const worlds=[
+ ['Sunny Meadows','4ebae0 ffe79f 78bfd2 478f91 28635d 8add63','Slip past the windmills. Touch the teal switch to widen the next gap.'],
+ ['Tropical Jungle','208fa9 ffdf83 61b397 187773 11454d 80cf48','Watch the vines swing and the pink jaws snap.'],
+ ['Crystal Caverns','241e65 847ee7 50439f 383780 191b49 74f8ff','Brush bright crystals for a trail of guiding sparks.'],
+ ['Pirate Coast','5775cc ffab75 ab6a99 555087 28325d ffad51','Dodge the cannonballs over the pirate fleet.'],
+ ['Frozen Mountains','689ad1 ecffff accfe5 6b9acc 394f89 b5ffff','Ice teeth drift up and down. Aim for the middle.'],
+ ['Desert Ruins','ee8062 ffe691 e69964 b65b48 673654 ffc05e','Sand gusts lift you between crumbling columns.'],
+ ['Haunted Forest','251747 a897f3 62569b 393566 211738 96f6b9','Ghosts track your height until their eyes flash.'],
+ ['Volcano Valley','631d50 ff9556 b74744 692b42 301831 ff7339','Pass between eruptions. Watch the glowing lava rise.'],
+ ['Sky Kingdom','5255d0 ffe4e5 9492e9 6863ba 382d87 ffd280','Violet portals pull you toward the next opening.'],
+ ["Eagle’s Peak",'231645 f27068 8d345a 4e204e 241733 ff924d','Collect 3 feathers per shot. Tap ATTACK or press J or X when Talon glows. Land three hits!']
+].map(([name,p,hint])=>({name,p:p.split(' ').map(s=>'#'+s),hint}));
+const colors=['#ff784f','#4fd6ed','#b387ff','#94eb68','#ffc634','#f46d97'];
+let save={stars:Array(10).fill(0),bank:0,owned:[0],skin:0,high:0,babies:0},persistent=true;
+try{Object.assign(save,JSON.parse(localStorage.getItem('ags.skybound.1')||'{}'))}catch{persistent=false}
+function write(){try{localStorage.setItem('ags.skybound.1',JSON.stringify(save))}catch{persistent=false}}
+let level=0,mode='title',time=0,t=0,dist=0,y=330,v=0,ghost=0,grace=false,hp=3,inv=0,earned=0,golds=0,freed=false,opened=false,secret=false,gates=[],bits=[],balls=[],items=[],finish=0,toast=0,tries=0,stars=0,slow=0,magnet=0,shield=false,light=0,streak=0,bossHP=3;
+const X=94,clamp=(x,a,b)=>max(a,min(b,x)),center=i=>330+sin(i*1.38+level*.72)*94;
+function say(s){notice.textContent=s;toast=1.35}
+function button(label,fn,primary=false){return '<button '+(primary?'class="primary" ':'')+'onclick="'+fn+'">'+label+'</button>'}
+function panel(tag,title,body,buttons){ui.innerHTML='<div class="panel"><small>'+tag+'</small><h2>'+title+'</h2>'+body+buttons+'</div>'}
+function row(...b){return '<div class="row">'+b.join('')+'</div>'}
+let runMs=0,clockStart=null,resetClock=false;
+function elapsed(){return runMs+(clockStart===null?0:performance.now()-clockStart)}
+function runLabel(){
+ const sec=Math.floor(elapsed()/1000);
+ return 'RUN  '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
+}
+function screen(m){
+ if(clockStart!==null){runMs=elapsed();clockStart=null}
+ if(m==='play'&&!practice){
+  if(resetClock){runMs=0;resetClock=false}
+  clockStart=performance.now()
+ }
+ mode=m;notice.textContent='';ui.innerHTML=''}
+let practice=false,arena=false,charge=0,cycle=0,age=0,loot=[],haz=[],nextDrop=0,drop=0,shot=null,aim=0,fall=0;
+const dy=()=>325+118*sin(age*(bossHP===1?2:1.25)),period=()=>bossHP===1?4:4.6;
+const exposed=()=>arena&&cycle>(bossHP===2?1.1:2.35)&&cycle<period()-.18&&!shot&&bossHP;
+function enter(){
+ arena=true;hp=3;age=cycle=charge=nextDrop=drop=fall=0;shot=null;loot=[];haz=[];balls=[];inv=1;
+}
+function strike(){
+ if(mode!=='play'||charge<3||!exposed())return;
+ charge=0;shot={x:X,y};burst(X,y,aqua,12)
+}
+function battle(dt){
+ age+=dt;cycle+=dt;
+ if(cycle>=period())cycle=0;
+ if(cycle<.45)aim=y;
+ if(cycle>=1&&cycle-dt<1){
+  if(bossHP===2)haz.push({x:290,y:aim,vx:-175,vy:0,gust:true});
+  else {
+   haz.push({x:300,y:aim-110,vx:-200,vy:107,dive:true});
+   if(bossHP===1)for(let k of [-90,90])haz.push({x:286,y:dy(),vx:-183,vy:(aim+k-dy())*183/192})
+  }
+ }
+ if(age>=nextDrop){
+  nextDrop=age+1.25;
+  loot.push({x:413,y:[275,340,390,320,265,360,300][drop%7],berry:drop++%6===3})
+ }
+ for(let a of loot){
+  a.x-=142*dt;
+  if(hypot(a.x-X,a.y-y)<50){
+   if(a.berry)ghost=5;else charge=min(3,charge+1);
+   burst(a.x,a.y,a.berry?aqua:gold,8);a.x=-70
+  }
+ }
+ loot=loot.filter(a=>a.x>-30);
+ for(let a of haz){
+  a.x+=a.vx*dt;a.y+=a.vy*dt;
+  if(a.gust&&abs(a.x-X)<22&&abs(a.y-y)<85){a.x=-70;if(!ghost)v=y<aim?-325:330;continue}
+  if(!a.gust&&hypot(a.x-X,a.y-y)<(a.dive?32:23)){a.x=-70;if(!ghost)hurt();if(mode!=='play')return}
+ }
+ haz=haz.filter(a=>a.x>-30&&a.y<660&&a.y>45);
+ if(shot){
+  shot.x+=(save.skin===5?820:570)*dt;shot.y+=(dy()-shot.y)*min(1,570*dt/max(1,300-shot.x));
+  if(shot.x>=300){shot=null;bossHP--;cycle=0;haz=[];burst(300,dy(),gold,32)}
+ }
+}
+function paintFight(){
+ let open=exposed(),hot=open&&charge===3;
+ box(12,60,396,41,ink,15);
+ label(bossHP===1?'FEATHER STORM':bossHP===3?'TALON DIVE':'WIND GUST',91,86,15,gold);
+ label('◆'.repeat(bossHP)+'◇'.repeat(3-bossHP),208,87,19,'#ff775d');
+ label('FEATHERS  '+charge+'/3',334,86,14,aqua);
+ if(cycle<1&&bossHP){
+ g.fillStyle='#ff794755';for(let d of bossHP===1?[-90,0,90]:[0])g.fillRect(0,aim+d-10,285,20);
+ if(bossHP===2)g.fillRect(0,aim-85,290,170);
+ label('!',260,aim,32,gold)
+ }
+ let h=dy()-fall*fall*530;
+ if(!haz.some(a=>a.dive)){oval(313,h,70,70,open?'#65faff49':'#51245b88');eagle(300,h,1.35);
+ if(open)star(315,h+14,15+3*sin(age*10),aqua)}
+ for(let a of haz){
+ if(a.dive)eagle(a.x,a.y-18,1.1);
+ else if(a.gust){for(let j=-2;j<3;j++)label('≪',a.x+sin(age*9+j)*6,a.y+j*32,29,aqua)}
+ else local(a.x,a.y,1,()=>{g.rotate(-.45);oval(0,0,21,8,ink);oval(0,0,18,6,gold);box(-23,-1,39,2,cream)})
+ }
+ for(let a of loot){
+ oval(a.x,a.y,23,23,'#ffefbc42');oval(a.x,a.y,16,16,ink);
+ if(a.berry){oval(a.x,a.y,12,12,aqua);star(a.x-4,a.y-4,5,cream)}
+ else local(a.x,a.y,1,()=>{g.rotate(.65);oval(0,-3,8,16,gold);box(-1,-11,2,31,cream);poly(ink,9,0,3,2,9,4)})
+ }
+ if(shot){poly(save.skin===5?"#ff531f":aqua,shot.x-60,shot.y,shot.x,shot.y-11,shot.x,shot.y+11);star(shot.x,shot.y,19,save.skin===5?gold:cream)}
+ box(270,556,142,78,ink,23);box(274,560,134,67,hot?gold:'#454469',19);
+ label(hot?'ATTACK!':charge===3?'WAIT…':'CHARGE',341,589,18,hot?ink:cream);
+ label('Tap here or X',341,611,13,hot?ink:cream)
+}
+function home(){classicHome()}
+function classicHome(){
+ screen('title');level=0;dist=0;
+ let n=save.stars.indexOf(0);if(n<0)n=0;
+ panel('Skybound Classic','The Ember Eggs','<p>Talon the golden eagle stole Mango’s eggs. Fly ten islands to bring them home.</p>',row(button(save.stars.some(Boolean)?'Continue · '+(n+1):'Start Classic','ready('+n+')',true))+row(button('World map','map()'),button('Birds · '+save.bank,'shop()'))+row(button('Talon practice','ready(9,false,true)'),button('Arcade','location.href=&quot;index.html&quot;'))+(!persistent?'<p>Storage unavailable · session only</p>':''))
+}
+function map(){
+ screen('map');
+ panel('Flight chart   /   '+save.stars.reduce((a,b)=>a+b,0)+' of 30 stars','The ten islands','<div class="grid">'+worlds.map((w,i)=>'<button '+(i&&!save.stars[i-1]?'disabled':'')+' onclick="ready('+i+')">'+(i+1)+' · '+w.name+'<b>'+(i&&!save.stars[i-1]?'LOCKED':'★'.repeat(save.stars[i])+'☆'.repeat(3-save.stars[i]))+'</b></button>').join('')+'</div>',row(button('Home','home()'),button('Birds','shop()')))
+}
+function shop(){
+ screen('shop');
+ panel('Worm wallet   /   '+save.bank,'Flight colors','<p>Ember fires faster and revives once per island.</p>'+colors.slice(0,save.owned.includes(5)?6:5).map((a,i)=>row(button('<span style="color:'+a+'">◆</span> '+['Mango','Lagoon','Orchid','Lime','Sunbeam','Ember'][i]+'  ·  '+(save.skin===i?'Flying':save.owned.includes(i)?'Select':i*6+' worms'),'buy('+i+')'))).join(''),row(button('Home','home()'),button('World map','map()')))
+}
+function buy(i){if(!save.owned.includes(i)){if(save.bank<i*6){say('Collect more worms');return}save.bank-=i*6;save.owned.push(i)}save.skin=i;write();shop()}
+function ready(n,retry=false,demo=false){
+ if(n<0||n>9||n&&!save.stars[n-1]&&!demo)return;practice=demo;arena=false;fall=0;
+ resetClock=n===0&&!retry;screen('ready');level=n;if(!retry)tries=0;
+ t=dist=v=ghost=inv=earned=golds=slow=magnet=light=streak=0;
+ y=330;reborn=false;hp=bossHP=3;grace=shield=secret=freed=opened=false;gates=[];items=[];balls=[];bits=[];
+ const add=(x,y,type)=>items.push({x,y,type});
+ let count=10+Math.floor(n/3);
+ for(let i=0;i<count;i++){
+  let x=460+i*232,cy=center(i);
+  gates.push({x,cy,i,shot:false,pass:false});
+  add(x,cy,[0,2,5].includes(i)?'gold':'worm');
+  if(i===1)add(x-110,(cy+center(0))/2,'switch');
+  if(i===3)add(x+104,(cy+center(4))/2,'berry');
+  if(i===6)add(x+100,cy-46,'cage');
+  if(i===8)add(x-102,(cy+center(7))/2,['feather','magnet','clock','heart'][n%4]);
+  if(i===7)add(x,cy+61,'bonus');
+  if(n===2&&i%2===1)add(x-66,cy+34,'prism');
+  if(n===8&&i%3===1)add(x+60,cy,'portal');
+ }
+ finish=gates.at(-1).x+210;
+ panel('Island '+(n+1)+' / 10   •   '+(retry?'Retry':'Get ready'),worlds[n].name,'<p>'+worlds[n].hint+'</p><p>Tap or press Space to flap. Grab 3 gold worms for a shortcut. Blue berries let you fly through walls for 5 seconds.</p>',row(button('Map','map()'),button('Fly!','start()',true)))
+}
+function start(){if(mode!=='ready')return;if(practice){dist=finish-X;enter()}screen('play');ui.innerHTML='<button id="pause" aria-label="Pause" onclick="pause()">Ⅱ</button>';flap()}
+function flap(){if(mode==='play'){v=-285;burst(X-14,y,cream,3)}}
+function pause(){if(mode!=='play')return;screen('pause');panel('Island '+(level+1),worlds[level].name,'<p>Clear the stage, rescue the chick, and collect three golden worms for all three stars.</p>',row(button('Map','map()'),button('Resume','resume()',true)))}
+function resume(){screen('play');ui.innerHTML='<button id="pause" aria-label="Pause" onclick="pause()">Ⅱ</button>'}
+function end(win){
+ screen(win?'win':'lost');hatch=time;
+ if(practice){panel('Practice • No campaign rewards',win?'Talon retreats!':'Try another run','<p>Flap to dodge the red lanes. Blue berries grant five seconds of protection. Beat Island 10 to unlock Ember.</p>',row(button('Home','home()'),button('Again','ready(9,false,true)',true)));return}
+ if(win&&level===9&&!save.owned.includes(5))save.owned.push(5);
+ if(!win){tries++;panel('Island '+(level+1)+' • '+Math.floor(dist/(finish-X)*100)+'%','Wings up!','<p>'+worlds[level].hint+'</p>',row(button('Map','map()'),button('Retry stage','ready(level,true)',true)));return}
+ stars=1+Number(freed)+Number(secret);
+ save.stars[level]=max(save.stars[level],stars);
+ if(freed)save.babies|=1<<level;
+ let bonus=hp===3&&!tries?3:0;
+ save.bank+=earned+bonus;save.high=max(save.high,earned);write();
+ panel('★'.repeat(stars)+'☆'.repeat(3-stars)+'   /   '+worlds[level].name,level===9?'The family is home!':'Egg '+(level+1)+' recovered!', '<p>'+(level===9?'Talon retreats. Meet Ember, the baby phoenix! Choose Birds to fly with fire feathers and one revival per island.<br>':'')+earned+' worms'+(bonus?' + 3 perfect flight':'')+' · Best '+save.high+'<br>'+(freed?'Chick rescued':'Missed the cage')+' · '+golds+'/3 gold</p>',row(button('Map','map()'),button('Replay','ready(level)'),button(level===9?'Home':'Next island',level===9?'home()':'ready(level+1)',true)))
+}
+function burst(x,y,col,n=12){for(let i=0;i<n;i++)bits.push({x,y,vx:Math.random()*190-140,vy:Math.random()*200-100,life:.48,col})}
+function collect(o){
+ o.taken=true;burst(X,y,o.type==='berry'?aqua:gold);
+ switch(o.type){
+ case 'gold':earned+=2;golds++;if(golds===3){secret=true;say('Sun tunnel! Two gates open')}else say(golds+'/3 golden worms');break;
+ case 'worm':earned++;break;
+ case 'bonus':earned+=4;say('Treasure +4');break;
+ case 'switch':opened=true;say('Gate lifted!');break;
+ case 'berry':ghost=5;grace=false;say('Ghost Berry!');break;
+ case 'cage':freed=true;say('Chick rescued!');break;
+ case 'feather':shield=true;say('Feather shield');break;
+ case 'heart':hp=min(3,hp+1);say('Heart');break;
+ case 'clock':slow=4;say('Slow time');break;
+ case 'magnet':magnet=5;say('Worm magnet');break;
+ case 'prism':light=3;say('Crystal path lit');break;
+ case 'portal':y=center(Math.floor((o.x-460)/232)+1);v=0;say('Warp!');break;
+ }
+}
+function gap(a){
+ let mid=a.cy,half=115-level*3-(a.i===gates.length-1?15:0);
+ if(a.i===2&&opened)half+=55;
+ if(secret&&[6,7].includes(a.i))half=235;
+ if(level===1)half-=20*max(0,sin(t*4+a.i));
+ if(level===4||level===8)mid+=sin(t*2+a.i)*33;
+ if(level===5)mid+=clamp(150-(a.x-dist-X),0,135)*.22;
+ if(level===6)half+=30*(1+sin(t*3+a.i));
+ if(level===7)half-=24*max(0,sin(t*3+a.i));
+ return [max(68,mid-half),min(620,mid+half)]
+}
+function hurt(){
+ if(inv>0)return;
+ if(shield){shield=false;say('Shield broke')}else hp--;
+ inv=1.45;burst(X,y,'#ff7451',18);if(hp<=0){if(save.skin===5&&!reborn){reborn=true;hp=2;inv=2.5;v=-100;burst(X,y,gold,32);say('Phoenix reborn!')}else end(false)}
+}
+function step(dt){
+ if(arena&&!bossHP){fall+=dt;if(fall>1.1)end(true);return}
+ t+=dt;let pace=slow>0?.6:1,speed=(138+level*5)*pace;
+ if(!arena)dist+=speed*dt;inv-=dt;slow-=dt;magnet-=dt;light-=dt;
+ ghost=max(0,ghost-dt);
+ v=min(435,v+850*dt);
+ for(let a of gates){
+  let x=a.x-dist;
+  if(level===5&&x>118&&x<207&&a.i%2)v-=375*dt;
+  if(!a.shot&&x<372&&((level===3&&a.i%3===2)||(level===6&&a.i%3===0)||(level===9&&[3,7,11].includes(a.i)))){
+   a.shot=true;balls.push({x:375,y:a.cy+56,vy:0})
+  }
+ }
+ y+=v*dt;
+ if(y<61||y>637){y=clamp(y,62,636);v=y>330?-260:65;hurt();if(mode!=='play')return}
+ for(let o of items){
+  if(o.taken)continue;
+  let d=hypot(o.x-dist-X,o.y-y);
+  if(magnet>0&&['worm','bonus','gold'].includes(o.type)&&d<135)d=0;
+  if(d<(o.type==='cage'?39:32))collect(o)
+ }
+ let inWall=false;
+ for(let a of gates){
+  let x=a.x-dist;
+  if(abs(x-X)<37){
+   let [top,bot]=gap(a);
+   if(y<top+10||y>bot-10)inWall=true
+  }
+  if(!a.pass&&x<X-37){
+   a.pass=true;streak++;
+   
+  }
+ }
+ if(ghost>0)grace=inWall;
+ else if(!inWall)grace=false;
+ if(inWall&&!ghost&&!grace)hurt();
+ if(mode!=='play')return;
+ for(let b of balls){
+  b.x-=dt*pace*(level===6?177:244);
+  if(level===6&&b.x>225)b.y+=(y-b.y)*dt*2.3;
+  if(hypot(b.x-X,b.y-y)<23){b.x=-90;if(!ghost&&!grace)hurt()}
+ }
+ balls=balls.filter(b=>b.x>-40);
+ if(mode==='play'&&dist>=finish-X){if(level!==9)end(true);else if(!arena)enter();else battle(dt)}
+}
+function box(x,y,w,h,col,r=0){g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function oval(x,y,w,h,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,h,0,0,PI*2);g.fill()}
+function poly(col,...pts){g.fillStyle=col;g.beginPath();for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.closePath();g.fill()}
+function label(s,x,y,size,col=cream,align='center'){
+ g.font='900 '+size+'px system-ui';g.textAlign=align;g.fillStyle=col;g.fillText(s,x,y)
+}
+function star(x,y,r,col){poly(col,x,y-r,x+r*.3,y-r*.25,x+r,y,x+r*.3,y+r*.25,x,y+r,x-r*.3,y+r*.25,x-r,y,x-r*.3,y-r*.25)}
+function local(x,y,scale,fn){g.save();g.translate(x,y);g.scale(scale,scale);fn();g.restore()}
+function bird(x,y,s,col,angle=0){if(col===colors[5])return phoenix(x,y,s,angle);
+ local(x,y,s,()=>{
+ g.rotate(angle);
+ let f=sin(time*13)*5;
+ poly(ink,-7,0,-26,-10,-21,2,-27,7,-7,9);
+ poly('#346c95',-10,1,-23,-6,-17,2,-23,5,-9,7);
+ poly(ink,-9,-7,-12,-23,-3,-17,2,-23,6,-8);
+ poly(col,-7,-9,-10,-19,-2,-14,1,-19,3,-9);
+ oval(0,0,19,16,ink);oval(0,-.5,17,14,col);oval(3,5,13,9,cream);
+ oval(7,-4,8,9,ink);oval(7,-4,6.6,7.5,'white');oval(10,-4,3.6,5,ink);oval(11,-6,1.3,1.6,'white');
+ poly(ink,14,-3,26,1,15,7,11,3);poly(gold,15,-1,23,1,15,5,13,3);
+ oval(4,4,3,1.6,'#ff9d7c');
+ g.translate(-8,1);g.rotate(f*.12);
+ oval(-4,1,11,7,ink);oval(-4,0,9,5,col);oval(-7,-1,5,2,'#ffffff55');
+ })
+}
+function eagle(x,y,s){
+ local(x,y,s,()=>{
+ let w=sin(time*6)*16;
+ for(let k of [-1,1])local(5,1,1,()=>{
+ g.scale(k,1);
+ poly(ink,0,7,11,-17,50,w-38,44,w-18,53,w-21,41,w-5,46,w-6,30,10,10,18);
+ poly('#743a29',4,7,13,-15,46,w-33,37,w-12,46,w-16,33,w,39,w-2,28,7,12,15);
+ poly('#d57a29',8,-8,44,w-31,29,w-12,14,1);
+ });
+ oval(5,6,24,24,ink);oval(5,6,21,21,'#884026');
+ for(let i of [-9,10]){poly(gold,i,18,i+7,21,i+4,34,i,28,i-5,33,i-4,25)}
+ poly(ink,-24,-10,18,-24,13,-10,26,-8,10,-2,18,6,0,13,-16,4);
+ oval(-7,-8,21,20,ink);oval(-7,-8,18,17,'#e9982d');
+ poly(gold,-22,-14,12,-21,0,-10,14,-8,0,-4,9,2,-10,7);
+ oval(-14,-8,7,7,cream);oval(-17,-8,4,5,ink);
+ poly(ink,-26,-17,-3,-9,4,-16,-13,-12);
+ poly(ink,-23,-5,-39,1,-35,13,-29,6,-15,5);poly(gold,-23,-3,-36,2,-34,8,-30,3,-18,3)
+ })
+}
+function phoenix(x,y,s,angle=0){
+ local(x,y,s,()=>{
+ g.rotate(angle);
+ let f=sin(time*15)*4;
+ for(let k of [-1,1])local(0,0,1,()=>{
+ g.scale(k,1);poly('#ff4126',7,8,31,-13+f,26,0,33,-3,23,10,11,14);
+ poly(gold,8,9,26,-6+f,20,4,26,2,18,10)
+ });
+ oval(0,0,18,17,ink);oval(0,0,16,15,'#ff6031');oval(1,7,12,8,gold);
+ poly('#ff421b',-11,-11,-14,-24,-5,-18,2,-32+f,6,-19,13,-23,10,-10);
+ poly(gold,-8,-11,0,-24+f,2,-15,8,-17,5,-9);
+ for(let i of [-5,8]){oval(i,-2,6,8,cream);oval(i+1,-2,4.6,6,ink);oval(i+2,-5,1.7,2,'white')}
+ poly(ink,-3,4,7,4,2,10);poly(cream,-1,5,5,5,2,8)
+ })
+}
+let reborn=false,hatch=0;
+function ending(){
+ let a=time-hatch,b=clamp((a-2.4)*4,0,1);
+ bird(235+b*32,226-42*sin(b*PI),2.1,colors[0],-.25*b);
+ if(a<1.2){
+ local(105,240,1,()=>{g.rotate(.15*sin(a*23));oval(0,0,36,47,ink);oval(0,0,33,44,cream);star(0,0,19,gold);if(a>.55)poly(ink,-33,-5,-10,4,0,-13,12,2,33,-4,12,8,0,-6,-9,11)})
+ }else{
+ phoenix(105,230+sin(a*8)*5,1.7);
+ if(b>0&&b<1)star(118+83*b,230,26,'#ff6025');
+ if(b===1){let d=min(1,(a-2.65)/1.2);local(212-40*d,235+90*d,1,()=>{g.rotate(d*4);oval(0,0,7,21,ink);star(0,-15,10,gold)});oval(211,225,8,14,'#594039')}
+ }
+ label(a<1.2?'One last egg…':a<2?'POOF!':a<2.65?'Ah… CHOO!':'My tail!',210,112,26,cream)
+}
+function sky(){
+ let p=worlds[level].p,gr=g.createLinearGradient(0,0,0,565);
+ gr.addColorStop(0,p[0]);gr.addColorStop(.86,p[1]);box(0,0,420,700,gr);
+ for(let i=0;i<34;i++)star((i*131+32)%420,65+i*79%315,2+sin(time+i),'#fff9da88');
+ oval(307,213,82,82,'#fff9c62b');oval(307,213,64,64,'#fff6c851');oval(307,213,49,49,'#fff4bd');
+ for(let i=0;i<9;i++){
+  let x=((i*191-dist*.12-time*5)%625+625)%625-90,j=155+i*127%252;
+  local(x,j,.6+i%4*.22,()=>{oval(0,0,59,8,'#fff8e48a');oval(-12,-7,27,16,'#fff8e491');oval(17,-4,21,11,'#fff8e49e')})
+ }
+ for(let layer=0;layer<3;layer++){
+  let col=p[layer+2],off=dist*[.14,.24,.46][layer],size=150-layer*23;
+  for(let i=-1;i<8;i++){
+   let n=i+Math.floor(off/size),x=i*size-off%size,h=425+layer*76+sin(n*5+layer)*52;
+   poly(col,x-size,700,x-size,h+174,x-11,h,x+16,h+5,x+size,h+146,x+size,700);
+   poly('#ffffff1e',x-11,h,x+16,h+5,x+size,h+146,x+26,h+99);
+   if(level===4||level===8)poly(cream,x-36,h+32,x-11,h,x+16,h+5,x+40,h+36,x+7,h+24,x-7,h+36);
+   if(layer===1&&level===0)mill(x,h,.64);
+   if(level===8||level===5||level===9){box(x-15,h-49,30,66,col);poly(col,x-21,h-48,x,h-83,x+21,h-48);box(x-3,h-33,6,12,p[1])}
+   if(level===3){box(x,h-66,4,67,col);poly(cream,x+6,h-68,x+42,h-19,x+6,h-18)}
+   if(layer===2)for(let k=0;k<5;k++)oval(x+k*24,h+42+sin(n+k)*20,29,39,col)
+  }
+ }
+ if([1,2,6].includes(level))for(let i=0;i<17;i++)poly(p[4],i*27-25,0,i*27,66+sin(i)*51,i*27+25,0);
+ box(0,648,420,52,p[4]);box(0,648,420,5,p[5]);
+ for(let i=0;i<27;i++)box(i*19-dist%19,659+i%3*11,10,3,'#ffffff29',2)
+}
+function mill(x,y,s){
+ local(x,y,s,()=>{
+ poly('#f9deac',-19,18,-11,-47,12,-47,20,18);poly('#ad4b48',-20,-44,0,-65,20,-44);
+ g.translate(0,-37);g.rotate(time*.88+x);
+ for(let i=0;i<4;i++){g.rotate(PI/2);box(-2,0,4,49,'#743e40');box(1,14,10,32,cream)}
+ oval(0,0,6,6,'#a83b46')
+ })
+}
+function column(x,z,down,i){
+ const p=worlds[level].p;
+ local(x,z,1,()=>{
+ if(down)g.scale(1,-1);
+ const base=[0,1,3].includes(level)?'#783f3a':p[4],edge=p[5];
+ if([2,4].includes(level)){
+  poly(ink,-28,700,-28,51,0,0,28,51,28,700);
+  poly(edge,-25,700,-25,53,0,4,24,53,24,700);
+  poly('#2f397a77',0,4,24,53,24,700,-6,700);
+  poly('#ffffffbb',-19,68,-2,17,-11,107);
+  for(let j=0;j<13;j++)star(8*sin(j),66+j*45,5,cream);
+  return
+ }
+ box(-23,8,46,700,ink);box(-20,8,40,700,base);box(-17,10,8,700,'#ffe59842');box(9,12,9,700,'#15163638');
+ for(let j=33;j<650;j+=43){
+  box(-19,j,38,3,'#14102d66');
+  if(level===7)poly(edge,-5,j,7,j+7,0,j+13,7,j+31,-6,j+11,2,j+7);
+  else box(-14,j+8,8,3,'#ffffff33')
+ }
+ box(-29,0,58,23,ink,7);box(-26,3,52,16,edge,4);box(-23,4,43,4,'#ffffff77',2);
+ if([0,1,6].includes(level)){
+  for(let k=-1;k<2;k++){oval(17*k,13,13,12,p[4]);oval(17*k,10,12,9,edge);oval(17*k-3,7,6,3,'#ffffff66')}
+  if(level===1){oval(0,8,17,9,'#ed5471');for(let a=-9;a<12;a+=6)poly(cream,a,6,a+3,1,a+5,6)}
+  if(level===0&&!down)mill(0,54,.57);
+ }else if(level===3){box(-23,30,46,7,gold);box(-23,41,46,6,gold)}
+ else star(0,12,9,ink)
+ })
+}
+function item(o){
+ let x=o.x-dist;if(x< -38||x>455||o.taken)return;
+ local(x,o.y+sin(time*5+x*.04)*3,1,()=>{
+ let k=o.type;
+ if(['gold','worm','bonus'].includes(k)){
+ let co=k==='gold'?gold:k==='worm'?'#ff93a9':aqua;
+ if(k==='gold'||k==='bonus'){oval(0,0,19,19,'#ffed804a');star(10,-12,7,cream)}
+ for(let i=-2;i<=2;i++){let j=sin(time*6+i)*3;oval(i*4,j,5,5,ink);oval(i*4,j,4,4,co)}
+ oval(9,sin(time*6+2)*3-1,1.5,2,ink);
+ }else if(k==='cage'){
+ bird(0,1,.55,gold,0);g.lineWidth=3;g.strokeStyle=ink;g.strokeRect(-18,-20,36,40);
+ for(let i=-13;i<18;i+=13)box(i,-20,3,40,gold);box(-21,17,42,6,ink);box(-21,-23,42,5,gold)
+ }else{
+ let co=k==='berry'?aqua:'#fce06b';
+ oval(0,0,22,22,'#ffffff55');oval(0,0,17,17,ink);oval(0,0,14,14,co);
+ if(k==='berry'){oval(0,0,11,11,'#477bf0');oval(-4,-4,4,3,cream);poly('#15996a',0,-9,0,-21,12,-19)}
+ else label(({switch:'↑',prism:'✦',clock:'◷',magnet:'U',heart:'♥',feather:'◆',portal:'↝'})[k],0,6,19,ink)
+ }
+ })
+}
+function draw(){
+ sky();
+ if(!practice&&['win','lost','pause'].includes(mode)){
+  box(127,18,166,38,ink,16);label(runLabel(),210,44,20,aqua)
+ }
+ if(mode==='title'){
+  box(100,51,220,29,'#192043c9',15);label('ACEVEDO   /   ORIGINALS',210,71,13,aqua);
+  for(const [z,col] of [[7,ink],[3,'#b9483c'],[0,cream]]){
+   g.font='1000 59px system-ui';g.textAlign='center';g.lineWidth=8;g.strokeStyle=ink;
+   if(z===7)g.strokeText('SKYBOUND',210,157+z);
+   g.fillStyle=col;g.fillText('SKYBOUND',210,157+z)
+  }
+  eagle(355,222+sin(time)*8,.92);
+  for(let i=0;i<6;i++)star(147-i*21,297+i*9+sin(time+i)*8,9-i,cream);
+  bird(199,283+sin(time*3)*8,3.25,colors[save.skin],-.14);
+  for(let i=-1;i<=1;i++){oval(211+i*36,380+abs(i)*6,16,22,ink);oval(211+i*36,379+abs(i)*6,14,20,cream);star(211+i*36,379+abs(i)*6,9,'#fba942')}
+  oval(211,401,83,15,'#643745');oval(211,397,76,10,'#b56532');
+  return
+ }
+ if(mode==='map'||mode==='shop'){bird(210,105+sin(time*4)*7,2.2,colors[save.skin]);return}
+ if(mode==='win'||mode==='lost'||mode==='ready'){
+  if(mode==='win'){if(level===9&&!practice){ending();return}
+   for(let i=0;i<(level===9?10:1);i++){let x=210+(i%5-(level===9?2:0))*40,h=295+Math.floor(i/5)*38;if(level===9){if(i===9)phoenix(x,h,.6);else bird(x,h+sin(time*5+i)*6,.65,gold)}else{oval(x,h,15,20,cream);star(x,h,10,gold)}}
+   bird(210,205+sin(time*3)*7,2.5,colors[save.skin]);
+   if(level===9){bird(99,242,1.4,gold);bird(322,239,1.4,'#b987ff')}
+  }else{
+   if(level===9)eagle(314,184,1.3);
+   bird(167,239+sin(time*3)*8,2.6,colors[save.skin],mode==='lost'?.5:-.13);
+   label(mode==='ready'?'ISLAND  '+String(level+1).padStart(2,'0'):'TRY AGAIN',210,109,20,cream)
+  }return
+ }
+ for(let a of gates){
+  let x=a.x-dist;if(x< -50||x>470)continue;
+  let [u,b]=gap(a);
+  column(x,u,true,a.i);column(x,b,false,a.i);
+  if(light>0||secret&&[6,7].includes(a.i))for(let k=0;k<8;k++)star(x-80+k*20,a.cy+sin(k+time)*6,4,aqua);
+  if(level===5&&a.i%2)for(let k=0;k<6;k++)label('↑',x-63,212+k*51-time*52%51,22,cream);
+  if(a.i===2&&!opened)label('↑',x,u-24,23,aqua)
+ }
+ let fx=finish-dist;
+ if(fx<454&&!arena){box(fx-3,64,6,582,gold);for(let i=0;i<30;i++)box(fx-6,i*19+70,12,9,cream);oval(fx,325,22,30,cream);star(fx,325,15,gold)}
+ if(arena)paintFight();else if(level===9){eagle(362,133+sin(t*3)*27,.91);label('◆'.repeat(bossHP),357,85,14,gold)}
+ for(let b of balls){
+  if(level===9){oval(b.x,b.y,18,7,ink);oval(b.x,b.y,15,5,gold);box(b.x-20,b.y-1,35,2,cream)}else if(level===6){oval(b.x,b.y,15,17,'#d6f0ff');oval(b.x-6,b.y-3,3,5,b.x<225?'#f72c53':ink);oval(b.x+4,b.y-3,3,5,ink)}
+  else{poly('#ff7237',b.x,b.y-11,b.x+40,b.y,b.x,b.y+10);oval(b.x,b.y,12,12,ink);oval(b.x,b.y,9,9,level===3?'#777293':gold)}
+ }
+ items.forEach(item);
+ for(let b of bits){g.globalAlpha=max(0,b.life*2);star(b.x,b.y,4,b.col)}g.globalAlpha=1;
+ if(ghost||grace||shield){
+  for(let i=1;i<9;i++)oval(X-i*7,y-i*v*.006,10-i,10-i,'#79faff88');
+  g.strokeStyle=shield?gold:aqua;g.lineWidth=3;g.beginPath();g.arc(X,y,24,0,PI*2);g.stroke()
+ }
+ g.globalAlpha=inv>0&&sin(time*32)<0?.4:ghost||grace?.57:1;
+ if(save.skin===5){for(let i=1;i<10;i++)oval(X-7*i,y+sin(time*18+i)*4-i*v*.008,11-i,10-i,i%2?gold:'#ff5423')}
+ bird(X,y,.93,ghost&&save.skin!==5?aqua:colors[save.skin],clamp(v*.0015,-.35,.55));g.globalAlpha=1;
+ if(freed)bird(X-42,y+23,.44,gold);
+ box(9,10,335,44,'#111933ef',14);
+ label(String(level+1).padStart(2,'0')+'   '+worlds[level].name,23,31,13,cream,'left');
+ label('♥'.repeat(hp),215,32,17,'#ff8291');label('◆ '+golds+'/3',302,31,14,gold);
+ box(23,39,304,5,'#ffffff35',3);box(23,39,304*clamp(dist/(finish-X),0,1),5,aqua,3);
+ if(!practice&&mode==='play'){
+  box(144,651,132,22,ink,9);label(runLabel(),210,668,16,aqua)
+ }
+ if(arena)label('Dodge red lanes   •   Blue berries protect you',210,691,14,cream);else label('WORMS  '+earned+'      •      '+streak+' / '+gates.length+' GATES',210,691,14,cream);
+ if(ghost||grace){box(arena?68:132,580,156,36,ink,14);label(ghost?'GHOST   '+ghost.toFixed(1)+'s':'EXIT SAFELY',arena?146:210,604,16,ghost<1&&sin(time*24)<0?gold:aqua)}
+}
+c.addEventListener('pointerdown',e=>{e.preventDefault();let r=c.getBoundingClientRect(),u=(e.clientY-r.top)*700/r.height;if(mode==='play'&&arena&&(e.clientX-r.left)*420/r.width>=266&&u>=550&&u<=640)strike();else if(mode==='ready')start();else flap()});
+addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey)return;
+ const k=e.code;
+ if(mode==='play'){
+  if(!['Space','ArrowUp','KeyW','KeyJ','KeyX','Escape','KeyP'].includes(k))return;
+  e.preventDefault();if(e.repeat)return;
+  if(k==='KeyJ'||k==='KeyX')strike();
+  else if(k==='Escape'||k==='KeyP')pause();
+  else flap();
+  return
+ }
+ if(mode==='pause'&&(k==='Escape'||k==='KeyP')){e.preventDefault();if(!e.repeat)resume();return}
+ let buttons=Array.from(ui.querySelectorAll('button:not(:disabled)'));
+ if(!buttons.length)return;
+ let i=buttons.indexOf(document.activeElement);
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)){
+  e.preventDefault();
+  let d=(k==='ArrowUp'||k==='ArrowLeft')?-1:1;
+  let j=i<0?(d===1?0:buttons.length-1):(i+d+buttons.length)%buttons.length;
+  buttons[j].focus();return
+ }
+ if(mode==='journal'&&(k==='Escape'||k==='KeyP')){
+  let back=buttons.find(b=>/^(Resume|Leave|Keep flying|Stay here)$/.test(b.textContent));
+  if(back){e.preventDefault();if(!e.repeat)back.click()}return
+ }
+ if(k==='Enter'||k==='NumpadEnter'||k==='Space'||(mode==='ready'&&k==='KeyW')){
+  e.preventDefault();if(!e.repeat)(buttons[i]||ui.querySelector('button.primary:not(:disabled)')||buttons[0]).click()
+ }
+});
+addEventListener('blur',()=>{if(mode==='play')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+let last=0,acc=0;
+function frame(ms){
+ let dt=min(.08,(ms-last)/1000);last=ms;
+ if(mode!=='pause')time+=dt;
+ if(toast>0&&(toast-=dt)<=0)notice.textContent='';
+ if(mode==='play'){
+  acc+=dt;while(acc>=1/120&&mode==='play'){step(1/120);acc-=1/120}
+  bits=bits.filter(b=>{b.life-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;return b.life>0})
+ }else acc=0;
+ draw();requestAnimationFrame(frame)
+}
+home();requestAnimationFrame(frame);
+</script></html>
