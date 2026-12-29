@@ -1,25 +1,190 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pong - Acevedo's Mini Arcade</title>
-<link rel="stylesheet" href="pong.css">
-<link rel="stylesheet" href="style.css">
-</head>
-
-<body class="game-body">
-
-<div class="crt-overlay"></div>
-
-<h1 class="game-title">🏓 Pong</h1>
-
-<canvas id="pong" width="600" height="400" aria-label="Pong game. Drag up or down to control the left paddle."></canvas>
-<p class="pong-touch-hint">Drag your finger up or down on the game to move your paddle.</p>
-
-<a href="index.html" class="back-btn neon-box">← Back to Arcade</a>
-
-<script src="pong.js"></script>
-
-</body>
-</html>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Neon Rivals · Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#232048,#060817 75%);color:white;font:700 15px system-ui;display:grid;place-items:center;height:100dvh;user-select:none}
+main{width:min(96vw,57dvh,calc((100dvh - 82px)*.606));display:grid;gap:6px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:5px}
+button,a,select{color:inherit;font:inherit;background:#172340;border:1px solid #45557a;border-radius:12px;min-height:44px;padding:0 10px;display:grid;place-items:center;text-decoration:none;cursor:pointer;touch-action:manipulation;color-scheme:dark}
+b{font:italic 1000 clamp(15px,4vw,23px) system-ui;letter-spacing:-1px}i{color:#67ffff}
+figure{margin:0;position:relative;aspect-ratio:400/660;border-radius:22px;overflow:hidden;box-shadow:0 0 24px #6642ff38}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+article{position:absolute;inset:0;background:#04051a88;display:grid;place-items:center}
+[hidden]{display:none!important}
+section{width:min(92%,350px);padding:16px;background:linear-gradient(145deg,#202249fa,#0a1127fa);border:1px solid #827ec0;border-radius:20px;display:grid;gap:10px;text-align:center}
+small{color:#8cefff;letter-spacing:3px;font-size:11px}h1{margin:0;font:italic 1000 30px/1 system-ui;letter-spacing:-1px}p{margin:0;color:#d5daf5;font-size:13px;line-height:1.4}
+nav{display:flex;gap:6px}select{min-width:0;flex:1;padding:0 4px;font-size:16px}
+#go{background:linear-gradient(110deg,#8bffdb,#67dafa);color:#081635;font-size:18px;border:none}
+footer{font-size:13px;color:#b9c7e6}strong{color:#ffe18b}
+@media(orientation:landscape){main{width:min(96vw,135dvh)}figure{aspect-ratio:660/400}section{padding:9px;gap:5px}h1{font-size:23px}small{display:none}}
+@media(max-height:420px) and (orientation:landscape) and (orientation:landscape){main{width:min(96vw,calc((100dvh - 58px)*1.65))}footer{display:none}section{padding:6px;gap:3px}p{font-size:12px}}
+</style>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>NEON <i>RIVALS</i></b><button id=pause disabled>Pause</button></header>
+<figure><canvas aria-label="Neon Rivals paddle arena"></canvas>
+<article><section><small>ACEVEDO ARCADE</small><h1>Pick your match</h1>
+<nav><select id=mode aria-label=Mode><option>Classic</option><option>Survival</option><option>Power Battle</option><option>2 Players</option></select><select id=level aria-label=Difficulty><option>Easy</option><option>Normal</option><option>Hard</option><option>Expert</option></select></nav>
+<p id=rules></p><p id=help></p><button id=skin></button><button id=go>Play ▸</button><button id=menu hidden>End match</button></section></article></figure>
+<footer><span id=info></span><strong id=rally></strong></footer></main>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),mode=$('#mode'),level=$('#level'),panel=$('article'),skin=$('#skin')
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),rand=()=>Math.random()-.5
+let wide,phase='menu',m=0,d=0,score=[0,0],pads,balls,dust,hits,wait,msg,ttl,slow,drop,next,ai,aim,clock=0,last=0,keys={},touch=new Map()
+let save={best:0,total:0,color:0}
+try{Object.assign(save,JSON.parse(localStorage.getItem('ace.rivals')))}catch{}
+function persist(){try{localStorage.setItem('ace.rivals',JSON.stringify(save))}catch{}}
+const colors=['#52faff','#afff54','#ffd055'],names=['Ice','Lime','Gold'],locks=[0,10,30],powers=['WIDE','FIRE','TRIPLE','SLOW','SHIELD'],tints=['#adff65','#ff8148','#cd92ff','#62ddff','#ffe55a']
+const ink=i=>i?'#ff589f':colors[save.color]
+function setup(){
+ m=mode.selectedIndex;d=level.selectedIndex;level.hidden=m===3||m===1
+ $('#rules').textContent=['First to 7. Aim with the edges of your paddle.','Return the ball against the wall. One miss ends the run. Best '+save.best,'First to 7. Hit a token to get its power. First miss decides each point.','First to 7. Each player drags on their half.'][m]
+ $('#help').textContent=wide?(m===3?'Left W/S · Right ↑/↓':'Drag vertically on the left or use ↑/↓'):(m===3?'Bottom A/D · Top ←/→':'Slide left or right along the bottom · ←/→')
+ const n=locks.findIndex(v=>v>save.total)
+ skin.textContent=names[save.color]+(n<0?' · Change color ↻':' · '+names[n]+' in '+(locks[n]-save.total)+' hits')
+ skin.disabled=save.total<10
+ $('#info').textContent=mode.value+(level.hidden?'':' · '+level.value)
+}
+skin.onclick=()=>{save.color=(save.color+1)%locks.filter(v=>v<=save.total).length;persist();setup()}
+function serve(){
+ pads=[0,1].map(()=>({x:200,to:200,w:0,shield:false}))
+ balls=[{x:200,y:330,v:1,u:rand()*.95,trail:[],owner:-1,fire:false}]
+ dust=[];hits=0;wait=.85;ttl=slow=ai=0;drop=null;next=1;aim=200
+}
+function show(state,title){
+ phase=state;panel.hidden=false;$('#pause').disabled=true;keys={};touch.clear()
+ $('h1').textContent=title;$('nav').hidden=skin.hidden=$('#rules').hidden=state==='pause'
+ $('#menu').hidden=state!=='pause';$('#go').textContent=state==='pause'?'Resume ▸':'Play ▸';setup()
+}
+function pause(){if(phase==='play')show('pause','Paused')}
+$('#pause').onclick=pause;$('#menu').onclick=()=>{serve();score=[0,0];show('menu','Pick your match')}
+$('#go').onclick=()=>{
+ if(phase!=='pause'){score=[0,0];serve()}
+ else wait=Math.max(wait,.65)
+ phase='play';panel.hidden=true;$('#pause').disabled=false;last=performance.now()
+}
+mode.onchange=level.onchange=setup
+function resize(){
+ wide=innerWidth>innerHeight;c.width=wide?1320:800;c.height=wide?800:1320
+ setup()
+}
+onresize=()=>{if(wide!==(innerWidth>innerHeight))pause();resize()}
+onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
+onkeydown=e=>{
+ if(phase!=='play')return
+ if(['Space','Escape','KeyP'].includes(e.code)){e.preventDefault();pause();return}
+ if(e.code.startsWith('Arrow'))e.preventDefault()
+ keys[e.code]=true
+}
+onkeyup=e=>keys[e.code]=false
+function steer(e){
+ if(phase!=='play')return
+ let r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+ if(e.type==='pointerdown'){c.setPointerCapture(e.pointerId);touch.set(e.pointerId,m===3&&(wide?x>.5:y<.5)?1:0)}
+ if(touch.has(e.pointerId))pads[touch.get(e.pointerId)].to=(wide?y:x)*400
+}
+c.onpointerdown=c.onpointermove=steer;c.onpointerup=c.onpointercancel=e=>touch.delete(e.pointerId)
+const half=p=>p.w>0?81:53
+function burst(b,color){
+ for(let i=0;i<13;i++)dust.push({x:b.x,y:b.y,u:rand()*390,v:rand()*390,t:.32,color})
+}
+function power(b,k){
+ const p=pads[b.owner]
+ msg=(b.owner?'CPU ':'YOU · ')+powers[k];ttl=1;burst(b,tints[k])
+ if(k===0)p.w=7
+ if(k===1)b.fire=true
+ if(k===2&&balls.length===1)for(let s of [-1,1])balls.push({...b,u:b.u+s*.52,trail:[]})
+ if(k===3)slow=3
+ if(k===4)p.shield=true
+ drop=null
+}
+function point(i){
+ if(m===1){show('over',hits+' returns · Best '+save.best);return}
+ score[i]++
+ if(score[i]===7){show('over',(m===3?'P'+(i+1)+' wins':i?'CPU wins':'You win')+' · '+score.join(' – '));return}
+ serve();balls[0].v=i?1:-1;wait=1.1
+}
+function step(dt){
+ clock+=dt
+ for(let i=0;i<2;i++){
+  let p=pads[i];p.w=Math.max(0,p.w-dt)
+  let dir=Number(!!keys[wide?'KeyS':'KeyD'])-Number(!!keys[wide?'KeyW':'KeyA'])
+  let arrow=Number(!!keys[wide?'ArrowDown':'ArrowRight'])-Number(!!keys[wide?'ArrowUp':'ArrowLeft'])
+  if(i===1&&m!==3){
+   ai-=dt
+   if(ai<=0){
+    const b=balls.filter(b=>b.v<0).sort((a,b)=>a.y-b.y)[0]
+    aim=b?b.x+rand()*[110,72,40,16][d]:200
+    ai=[.24,.16,.1,.05][d]
+   }
+   p.to=aim
+  }else{
+   const move=i?arrow:dir||(m===3?0:arrow)
+   if(move)p.to=p.x+move*520*dt
+  }
+  let speed=i&&m!==3?[145,215,315,460][d]:1150
+  p.x=clamp(p.x+clamp(p.to-p.x,-speed*dt,speed*dt),half(p),400-half(p))
+ }
+ if(wait>0){wait-=dt;return}
+ ttl-=dt;slow-=dt
+ dust=dust.filter(s=>{s.x+=s.u*dt;s.y+=s.v*dt;return (s.t-=dt)>0})
+ for(let b of balls.slice()){
+  const speed=(310+Math.min(220,hits*8)+(hits>=20?85:0))*(slow>0?.6:1)*(b.fire?1.5:1)
+  let dy=speed*dt/Math.sqrt(1+b.u*b.u)
+  b.trail.unshift([b.x,b.y]);b.trail.length=Math.min(15,b.trail.length)
+  b.x+=dy*b.u;b.y+=dy*b.v
+  if(b.x<9||b.x>391){b.x=clamp(b.x,9,391);b.u*=-1}
+  if(drop&&b.owner>=0&&Math.hypot(b.x-drop.x,b.y-drop.y)<32)power(b,drop.k)
+  const i=b.v>0?0:1,p=pads[i],gap=i?b.y:660-b.y
+  if(m===1&&i&&gap<=22){b.v=1;burst(b,ink(1));continue}
+  if(gap<=70&&gap+dy>70&&Math.abs(b.x-p.x)<=half(p)+7){
+   b.v*=-1;b.owner=i;b.fire=false;b.u=clamp((b.x-p.x)/half(p),-1,1)*1.16+rand()*.18
+   burst(b,ink(i));hits++
+   if(!i||m===3){save.total++;if(m===1)save.best=Math.max(save.best,hits);persist()}
+   if(m===2&&hits>=next&&balls.length===1){
+    next=hits+3
+    let x=b.x+b.u*260
+    while(x<9||x>391)x=x<9?18-x:782-x
+    drop={x:clamp(x,26,374),y:330,k:Math.floor(Math.random()*5)}
+   }
+  }else if(gap<16&&p.shield){p.shield=false;b.v*=-1;b.owner=i;burst(b,tints[4])}
+  else if(gap<0){point(1-i);return}
+ }
+}
+function box(x,y,w,h,col,r=0,glow=0){
+ g.shadowBlur=glow;g.shadowColor=col;g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();g.shadowBlur=0
+}
+function text(s,x,y,size,col){
+ g.save();g.translate(x,y);if(wide)g.rotate(Math.PI/2)
+ g.textAlign='center';g.textBaseline='middle';g.font='900 '+size+'px system-ui';g.fillStyle=col;g.fillText(s,0,0);g.restore()
+}
+function draw(){
+ g.setTransform(2,0,0,2,0,0);if(wide){g.translate(660,0);g.rotate(-Math.PI/2)}
+ const hot=hits>=20,accent=hot?'#ffbd55':'#9d82ff'
+ let bg=g.createLinearGradient(0,0,0,660)
+ bg.addColorStop(0,'#351535');bg.addColorStop(.5,hot?'#412138':'#0b1129');bg.addColorStop(1,'#0b3847')
+ g.fillStyle=bg;g.fillRect(0,0,400,660)
+ for(let x=0;x<400;x+=40)box(x,0,1,660,'#ffffff08')
+ for(let y=10;y<660;y+=40)box(0,y,400,1,'#ffffff08')
+ g.lineWidth=2;g.strokeStyle=accent+'44';g.beginPath();g.arc(200,330,68,0,7);g.stroke()
+ for(let x=6;x<400;x+=21)box(x,329,11,2,accent+'88')
+ for(let x of [1,395])for(let j=0;j<20;j++)box(x,j*33+3,4,26,j<hits?accent:'#ffffff24',2,j<hits?12:0)
+ for(let i=0;i<2;i++){
+  const p=pads[i],y=i?55:605,w=m===1&&i?199:half(p),x=m===1&&i?200:p.x
+  text(m===1?(i?'BEST '+save.best:hits):score[i],200,i?197:463,m===1&&i?25:82,ink(i)+'55')
+  if(p.shield)box(0,i?6:648,400,6,tints[4],3,18)
+  box(x-w,y-7,w*2,14,ink(i),7,24);box(x-w+5,y-4,w*2-10,5,'#ffffffcb',3)
+  if(m!==1||!i)text(i?(m===3?'P2':'CPU'):(m===3?'P1':'YOU'),200,i?23:637,14,ink(i))
+ }
+ if(drop){box(drop.x-25,305,50,50,tints[drop.k],25,22);text(powers[drop.k],drop.x,330,11,'#100d2a')}
+ for(let b of balls){
+  let col=b.fire?'#ff7632':hot?accent:b.owner<0?'#9b9aff':ink(b.owner)
+  b.trail.forEach(([x,y],i)=>{g.globalAlpha=(15-i)/28;box(x-7+i*.4,y-7+i*.4,14-i*.8,14-i*.8,col,8)})
+  g.globalAlpha=1;box(b.x-10,b.y-10,20,20,col,10,30);box(b.x-7,b.y-7,14,14,'white',7)
+ }
+ for(let s of dust){g.globalAlpha=s.t*3;box(s.x,s.y,4,4,s.color,2)}g.globalAlpha=1
+ if(wait>0||ttl>0||hot)text(wait>0?'READY':ttl>0?msg:'OVERDRIVE',wide?161:200,wide?330:286,17,accent)
+ $('#rally').textContent=(hot?'⚡ ':'')+'Rally '+hits
+}
+function frame(t){
+ let dt=Math.min(.05,(t-last)/1000);last=t
+ while(dt>0&&phase==='play'){let s=Math.min(dt,1/120);step(s);dt-=s}
+ draw();requestAnimationFrame(frame)
+}
+serve();resize();requestAnimationFrame(frame)
+</script></html>
