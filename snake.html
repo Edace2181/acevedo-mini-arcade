@@ -40,7 +40,7 @@ let snake,food,dir,queue,state,delay,elapsed,last=0,prev,record=0,sparks=[],newB
 try{record=Number(localStorage.getItem(key))||0}catch{}
 const pad=x=>String(x).padStart(3,'0')
 function hud(){
- $('#score').textContent=pad(snake.length-1);$('#best').textContent=pad(record);$('#speed').textContent=(200/delay).toFixed(1)+'×'
+ $('#score').textContent=pad(snake.length-1);$('#best').textContent=pad(record);$('#speed').textContent=(320/delay).toFixed(1)+'×'
 }
 function spawn(){
  const occupied=new Set(snake.map(([x,y])=>x+20*y)),free=[]
@@ -50,7 +50,7 @@ function spawn(){
  food=[i%20,Math.floor(i/20),Math.floor(Math.random()*4)]
 }
 function reset(){
- snake=[[10,10]];prev=snake;dir=0;queue=[];delay=200;elapsed=0;sparks=[];newBest=false;spawn();hud()
+ snake=[[10,10]];prev=snake;dir=0;queue=[];delay=320;elapsed=0;sparks=[];newBest=false;spawn();hud()
 }
 function run(d=0){
  reset();dir=d;resume()
@@ -83,7 +83,7 @@ function tick(){
  if(x===food[0]&&y===food[1]){
   for(let i=0;i<13;i++)sparks.push([x*20+10,y*20+10,i*2.4,1])
   if(snake.length-1>record){newBest=true;record=snake.length-1;try{localStorage.setItem(key,String(record))}catch{}}
-  delay=Math.max(80,delay-10);hud();spawn()
+  delay=320 / (1 + Math.min(8, Math.floor((snake.length-1) / 5)) / 10);hud();spawn()
  }else snake.pop()
 }
 function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
