@@ -1,33 +1,158 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Snake - Acevedo's Mini Arcade</title>
-<link rel="stylesheet" href="snake.css">
-<link rel="stylesheet" href="style.css">
-</head>
-
-<body class="game-body">
-
-<div class="crt-overlay"></div>
-
-<h1 class="game-title">🐍 Snake</h1>
-
-<canvas id="gameCanvas" width="400" height="400"></canvas>
-
-<div class="snake-touch-controls" role="group" aria-label="Snake direction controls">
-  <button type="button" data-direction="ArrowUp" aria-label="Up">▲</button>
-  <button type="button" data-direction="ArrowLeft" aria-label="Left">◀</button>
-  <button type="button" data-direction="ArrowDown" aria-label="Down">▼</button>
-  <button type="button" data-direction="ArrowRight" aria-label="Right">▶</button>
-</div>
-
-<button onclick="resetSnakeGame()" class="resetBtn neon-box">Restart</button>
-
-<a href="index.html" class="back-btn neon-box">← Back to Arcade</a>
-
-<script src="snake.js"></script>
-
-</body>
-</html>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Snake • Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#f1f7ff;background:radial-gradient(ellipse at 24% 17%,#0c383d,transparent 56%),radial-gradient(ellipse at 82% 83%,#201549,transparent 60%),#060d1c;font:600 15px system-ui;user-select:none;padding:max(9px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+main{width:min(100%,540px,calc(100dvh - 262px));display:grid;gap:13px;grid-template-columns:100%}
+header,section,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font:1000 italic clamp(26px,6vw,38px)/1 system-ui;letter-spacing:-2px;margin:0;color:#bbff66}
+button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;text-decoration:none;min-height:44px;background:linear-gradient(#1c2e49,#102038);border:1px solid #38506b;border-radius:14px;display:grid;place-items:center;padding:0 13px;box-shadow:inset 0 -4px #0002}
+a{font-size:13px}button:active{background:#225464}button:focus-visible,a:focus-visible{outline:3px solid #ffda58}
+section{border-block:1px solid #75b6c23b;padding:10px 6px}
+small{font:800 11px system-ui;letter-spacing:2px;color:#91b4c8;display:block;text-transform:uppercase}
+b{font:bold 24px ui-monospace,monospace;letter-spacing:1px}#best{color:#ffdc72}#speed{color:#5de7d6}
+figure{margin:0;position:relative;aspect-ratio:1;background:#081224;border-radius:19px;border:2px solid #39bfb2;box-shadow:0 0 28px #2bf2be24,0 12px 30px #02071488;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+article{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050b1cc9;text-align:center;gap:9px}
+article[hidden]{display:none}h2{font-size:32px;letter-spacing:-1px;margin:0}
+#start{pointer-events:auto;border:0;color:#112b25;background:linear-gradient(115deg,#caff64,#46f4bd);min-height:52px;padding:0 34px;font-size:18px;font-weight:900;box-shadow:0 5px #178176,0 0 24px #5affae38}
+article.ready{pointer-events:none;background:none;justify-content:end;padding-bottom:10%}
+.ready h2,.ready small{display:none}
+nav button{flex:1;min-height:60px;font-size:27px;touch-action:none}
+footer{font-size:13px;color:#acc2d4;justify-content:center;text-align:center}
+#restart{padding:0 9px;font-size:13px}
+@media(orientation:portrait) and (max-height:690px){main{gap:7px;width:min(100%,calc(100dvh - 216px))}nav button{min-height:48px}section{padding:4px}footer{font-size:11px}}
+@media(orientation:landscape) and (max-height:670px){
+main{width:min(100%,calc(100dvh + 296px));grid-template-columns:minmax(0,min(92dvh,57%)) 1fr;gap:9px 16px;align-items:center}
+figure{grid-area:1/1/5/2;width:100%}header,section,nav,footer{grid-column:2}
+header{flex-wrap:wrap}h1{font-size:24px}section{padding:6px 0}b{font-size:19px}small{font-size:9px}nav button{padding:0;min-height:50px}a,#pause,#restart{padding:0 6px;font-size:12px}footer{font-size:12px}
+}
+</style>
+<main><header><a href="index.html">‹ Arcade</a><h1>SNAKE</h1><button id=restart>Restart</button></header>
+<section><div><small>Score</small><b id=score>000</b></div><div><small>Best</small><b id=best>000</b></div><div><small>Speed</small><b id=speed>1.0×</b></div><button id=pause aria-label="Pause" disabled>II</button></section>
+<figure><canvas width=800 height=800 aria-label="20 by 20 Snake board. Swipe or use the arrow keys."></canvas><article class=ready><small id=reason></small><h2 aria-live=polite></h2><button id=start>Play Snake ▸</button></article></figure>
+<nav aria-label="Steer"><button aria-label=Left>←</button><button aria-label=Up>↑</button><button aria-label=Down>↓</button><button aria-label=Right>→</button></nav>
+<footer>Swipe or tap arrows · WASD · Space to pause</footer></main>
+<script>
+'use strict'
+const $=x=>document.querySelector(x),canvas=$('canvas'),g=canvas.getContext('2d'),overlay=$('article'),start=$('#start'),pause=$('#pause'),dirs=[[1,0],[0,1],[-1,0],[0,-1]],key='ags.snake.best.1'
+g.scale(2,2)
+let snake,food,dir,queue,state,delay,elapsed,last=0,prev,record=0,sparks=[],newBest=false
+try{record=Number(localStorage.getItem(key))||0}catch{}
+const pad=x=>String(x).padStart(3,'0')
+function hud(){
+ $('#score').textContent=pad(snake.length-1);$('#best').textContent=pad(record);$('#speed').textContent=(200/delay).toFixed(1)+'×'
+}
+function spawn(){
+ const occupied=new Set(snake.map(([x,y])=>x+20*y)),free=[]
+ for(let i=0;i<400;i++)if(!occupied.has(i))free.push(i)
+ if(!free.length){food=null;stop('Board cleared');return}
+ const i=free[Math.floor(Math.random()*free.length)]
+ food=[i%20,Math.floor(i/20),Math.floor(Math.random()*4)]
+}
+function reset(){
+ snake=[[10,10]];prev=snake;dir=0;queue=[];delay=200;elapsed=0;sparks=[];newBest=false;spawn();hud()
+}
+function run(d=0){
+ reset();dir=d;resume()
+}
+function resume(){
+ state='play';last=performance.now();overlay.hidden=true;pause.disabled=false;pause.textContent='II';pause.setAttribute('aria-label','Pause')
+}
+function stop(why){
+ const frozen=why==='Paused'
+ state=frozen?'pause':'over';overlay.hidden=false;overlay.className=''
+ $('#reason').textContent=frozen?'Take a breather':newBest?'New best • '+why:why
+ $('h2').textContent=frozen?'Paused':'Score '+pad(snake.length-1)
+ start.textContent=frozen?'Resume ▸':'Play again ↻';pause.disabled=!frozen;pause.textContent='▸';pause.setAttribute('aria-label','Resume')
+}
+function toggle(){if(state==='play')stop('Paused');else if(state==='pause')resume();else run()}
+start.onclick=pause.onclick=()=>toggle()
+$('#restart').onclick=()=>run()
+function turn(d){
+ if(state==='ready'){run(d);return}
+ if(state!=='play'||queue.length>=2)return
+ const facing=queue.length?queue[queue.length-1]:dir
+ if(d%2!==facing%2)queue.push(d)
+}
+function tick(){
+ if(queue.length)dir=queue.shift()
+ let [x,y]=snake[0];x+=dirs[dir][0];y+=dirs[dir][1]
+ if(x<0||x>19||y<0||y>19)return stop('Wall hit')
+ if(snake.some(([a,b])=>a===x&&b===y))return stop('Tail hit')
+ prev=snake;snake=[[x,y],...snake]
+ if(x===food[0]&&y===food[1]){
+  for(let i=0;i<13;i++)sparks.push([x*20+10,y*20+10,i*2.4,1])
+  if(snake.length-1>record){newBest=true;record=snake.length-1;try{localStorage.setItem(key,String(record))}catch{}}
+  delay=Math.max(80,delay-10);hud();spawn()
+ }else snake.pop()
+}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function stroke(c,w,...a){g.strokeStyle=c;g.lineCap=g.lineJoin='round';g.lineWidth=w;g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);g.stroke()}
+function fruit([x,y,k],t){
+ g.save();g.translate(x*20+10,y*20+10)
+ const c=['#ff4766','#ff498c','#ff424d','#ffab32'][k]
+ g.shadowColor=c;g.shadowBlur=16+7*Math.sin(t/240)
+ dot(0,1,8,c);g.shadowBlur=0
+ if(k===1)for(let i=-1;i<=1;i++)dot(i*4,2,1,'#ffdc80')
+ if(k===2){dot(0,1,8,'#ab619e');for(let a of [-3,3])dot(a,2,4,'#e7a1ff')}
+ stroke('#baf569',2,0,-6,2,-10,6,-10);dot(-3,-2,2,'#fffbdc')
+ g.restore()
+}
+function paint(t){
+ g.fillStyle='#081426';g.fillRect(0,0,400,400)
+ for(let j=0;j<20;j++)for(let i=0;i<20;i++){g.fillStyle=(i+j)%2?'#0c2030':'#102538';g.fillRect(i*20+1,j*20+1,18,18)}
+ const ready=state==='ready',f=Math.min(1,elapsed/delay)
+ let pts=ready?[[12,7],[11,7],[10,7],[9,7],[8,7],[7,7],[7,8],[7,9],[8,9],[9,9],[10,9],[11,9],[12,9],[12,10],[12,11],[11,11],[10,11],[9,11],[8,11],[7,11]]:snake
+ let body=pts.map(([x,y],i)=>{
+  const [a,b]=ready?[x,y]:prev[Math.min(i,prev.length-1)]
+  return [(a+(x-a)*f)*20+10,(b+(y-b)*f)*20+10]
+ })
+ if(ready){g.fillStyle='#83dfca';g.textAlign='center';g.font='bold 12px system-ui';g.fillText('A C E V E D O    /    A R C A D E',200,69)}
+ if(food)fruit(ready?[14,7,0]:food,t)
+ for(let j=body.length-1;j>0;j--){
+  const [x,y]=body[j],r=j/body.length,col='hsl('+(88+99*r)+' 88% 61%)'
+  const joint=ready?[]:prev[j-1].map(n=>n*20+10)
+  stroke(col,17-r*4,x,y,...joint,...body[j-1])
+  dot(x,y,2.7,'#05394044')
+ }
+ for(let [x,y,a,r] of sparks){let d=(1-r)*31;dot(x+Math.cos(a)*d,y+Math.sin(a)*d,r*3,'#ffdc70')}
+ g.save();g.translate(...body[0]);g.rotate(dir*Math.PI/2)
+ if(Math.sin(t/190)>.4){stroke('#ff7086',2,6,0,13,0,16,2);stroke('#ff7086',2,13,0,16,-2)}
+ g.shadowColor='#96ff41';g.shadowBlur=14;dot(0,0,10,'#beff52');g.shadowBlur=0
+ for(let k of [-5,5]){dot(3,k,4.25,'#133049');dot(3,k,3.5,'white');dot(4,k,2.3,'#081426');dot(5,k-1,.8,'white')}
+ g.restore()
+}
+function frame(t){
+ let dt=Math.max(0,Math.min(100,t-last));last=t
+ if(state==='play'){
+  elapsed+=dt
+  while(state==='play'&&elapsed>=delay){elapsed-=delay;tick()}
+  sparks=sparks.filter(q=>(q[3]-=dt/340)>0)
+ }
+ if(state==='play'||state==='ready')paint(t)
+ requestAnimationFrame(frame)
+}
+document.querySelectorAll('nav button').forEach((b,j)=>{
+ const d=[2,3,1,0][j]
+ b.onpointerdown=e=>{if(e.button===0)turn(d)}
+ b.onclick=e=>{if(e.detail===0)turn(d)}
+})
+let drag=null
+canvas.onpointerdown=e=>{if(e.isPrimary){canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}}
+canvas.onpointermove=e=>{
+ if(!drag||!e.isPrimary)return
+ let x=e.clientX-drag[0],y=e.clientY-drag[1]
+ if(Math.max(Math.abs(x),Math.abs(y))<15)return
+ turn(Math.abs(x)>Math.abs(y)?x>0?0:2:y>0?1:3);drag=[e.clientX,e.clientY]
+}
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>drag=null
+document.onkeydown=e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey)return
+ const d=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','KeyD','KeyS','KeyA','KeyW'].indexOf(e.code)
+ if(d>=0){e.preventDefault();if(!e.repeat)turn(d%4)}
+ if(['Space','KeyP','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat&&(e.code!=='Escape'||state==='play'||state==='pause'))toggle()}
+}
+function suspend(){if(state==='play')stop('Paused')}
+window.onblur=suspend;document.onvisibilitychange=()=>{if(document.hidden)suspend()}
+reset();state='ready';requestAnimationFrame(frame)
+</script></html>
