@@ -1,48 +1,82 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Acevedo's Mini Arcade</title>
-<link rel="stylesheet" href="style.css">
-</head>
-
-<body>
-
-<h1>🎮 Acevedo's Mini Arcade</h1>
-
-<h2>🎱 Magic 8-Ball</h2>
-
-<div class="container">
-
-    <input type="text" id="name" placeholder="Enter your name (optional)">
-    <input type="text" id="question" placeholder="Ask a Yes/No question">
-
-    <button id="askButton">Ask the 8-Ball</button>
-
-    <div class="ball-container">
-        <div id="ball" class="ball">
-            <div class="inner-circle">
-                <span class="number-8">8</span>
-            </div>
-        </div>
-    </div>
-
-    <p id="output"></p>
-
-</div>
-
-<h2 style="margin-top: 40px;">🕹 Select a Game</h2><a class="link-btn" href="index.html">Return to Arcade</a>
-
-<div class="game-links">
-    <a href="snake.html" class="link-btn">🐍 Snake</a>
-    <a href="tictactoe.html" class="link-btn">❌⭕ Tic Tac Toe</a>
-    <a href="pong.html" class="link-btn">🏓 Pong</a>
-    <a href="flappy.html" class="link-btn">🐦 Flappy Bird</a>
-</div>
-
-<audio id="shakeSound" src="https://assets.mixkit.co/active_storage/sfx/2930/2930-preview.mp3"></audio>
-
-<script src="script.js"></script>
-</body>
-</html>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Magic 8-Ball · Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 37%,#46226d 0,#17133c 45%,#080a20 80%);color:#f8f6ff;font:600 15px system-ui;min-height:100dvh;display:grid;place-items:center}
+body:before{content:'';position:fixed;inset:0;background:radial-gradient(1px 1px at 19px 24px,#fff,transparent) 0 0/77px 91px,radial-gradient(1.5px 1.5px at 52px 33px,#b7dfff,transparent) 0 0/111px 127px;pointer-events:none}
+main{width:min(92vw,440px);padding:12px 0;text-align:center;position:relative}
+header{display:flex;justify-content:space-between;align-items:center}
+button,a,input{font:inherit;color:inherit;border:1px solid #a99be454;background:#151632cc;border-radius:14px;padding:0 13px;min-height:44px}
+a,button{cursor:pointer;text-decoration:none;display:grid;place-items:center;touch-action:manipulation}
+header button{margin-left:6px;font-size:13px}a{margin-right:auto;font-size:14px}
+[aria-pressed=true]{color:#8affed;border-color:currentColor}
+h1{font:700 clamp(32px,6dvh,49px)/1 Georgia;letter-spacing:-1.5px;margin:10px 0 0}
+small{display:block;letter-spacing:3px;font-size:10px;color:#f9d89d;margin-top:clamp(10px,3vh,25px)}
+figure{margin:0 auto;position:relative;width:min(62vw,32dvh,282px);aspect-ratio:1;display:grid;place-items:center;isolation:isolate}
+figure:before{content:'';position:absolute;width:144%;height:85%;background:radial-gradient(ellipse at 20% 45%,#b16bff99,transparent 48%),radial-gradient(ellipse at 80% 60%,#608afcbb,transparent 50%);filter:blur(15px);animation:mist 7s ease-in-out infinite alternate;z-index:-2}
+svg{position:absolute;width:149%;overflow:visible;pointer-events:none}
+#ball{width:91%;aspect-ratio:1;border-radius:50%;border:0;padding:0;position:relative;background:radial-gradient(ellipse 15% 6% at 30% 12%,#fff9,transparent),radial-gradient(circle at 30% 22%,#767895,#24213f 25%,#040418 56%,#101033 73%,#8a69fb 95%);box-shadow:inset 2px 3px 5px #f7eaffaa,inset -5px -6px 13px #815aff98,0 0 30px #c371ff69,0 19px 25px #06072c88;animation:float 4s ease-in-out infinite}
+#face{display:grid;place-items:center;width:54%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 25%,white,#eceafe 58%,#9287ad);color:#100f26;font:900 min(14vw,7.8dvh,68px) Arial;box-shadow:0 0 0 5px #06061f99;line-height:1}
+#ball.answer #face{width:71%;padding:8%;background:radial-gradient(#4243aa,#171252 64%,#090329);color:#edffff;font:800 clamp(13px,2.4dvh,20px)/1.14 system-ui;text-shadow:0 0 10px #78ffff;box-shadow:inset 0 0 18px #58cdff96,0 0 0 2px #7befff,0 0 19px #555aff;animation:reveal .6s}
+#ball.busy{animation:shake .22s 4}
+#note{font-size:14px;color:#e4dafa;min-height:22px;overflow-wrap:anywhere;margin:5px 0 13px}
+form{display:grid;gap:9px}input{font-size:16px;width:100%;min-height:48px;background:#0c102bbf}input::placeholder{color:#b4afd1;font-weight:400}
+#ask{font-weight:850;font-size:17px;background:linear-gradient(115deg,#ffe4a5,#f5b976);color:#27152b;min-height:52px;box-shadow:0 4px #996153}
+footer{margin-top:18px;color:#b7afd3;font-size:12px}
+@keyframes float{50%{transform:translateY(-6px)}}@keyframes mist{to{transform:rotate(-20deg) scale(.94)}}
+@keyframes shake{25%{transform:translateX(8px) rotate(9deg)}75%{transform:translateX(-8px) rotate(-9deg)}}@keyframes reveal{from{opacity:0;transform:scale(.7)}}
+@media(max-height:650px){main{padding:6px 0}small{margin-top:6px}h1{margin:4px 0}figure{width:min(30dvh,60vw)}footer{margin-top:10px}#note{margin:3px 0 6px}}
+@media(orientation:landscape) and (max-height:540px){main{width:94vw;display:grid;grid-template-columns:42% 56%;gap:4px 2%;align-items:center}header,footer{grid-column:1/-1}figure{grid-area:2/1/6/2;width:min(25vw,56dvh)}#ball.answer #face{font-size:14px}small{display:none}form{gap:5px}h1{font-size:25px}input,#ask{min-height:44px}footer{margin:3px}}
+@media(prefers-reduced-motion:reduce){*,:before{animation:none!important}}
+</style>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><button id=voice aria-pressed=false>Voice off</button><button id=motion aria-pressed=false>Enable shake</button></header>
+<small>✦　ACEVEDO ARCADE　✦</small><h1>Magic 8-Ball</h1>
+<figure><svg viewBox="0 0 320 200" aria-hidden="true"><ellipse cx="160" cy="100" rx="150" ry="44" transform="rotate(-17 160 100)" fill="none" stroke="#fcd8ff99"/><g fill="#ffdfab"><path d="M41 77l3 10 9 3-9 2-3 11-3-11-9-2 9-3ZM270 111l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/><circle cx="289" cy="39" r="4"/></g></svg>
+<button id=ball aria-label="Ask the Magic 8-Ball"><span id=face>8</span></button>
+<svg viewBox="0 0 320 200" aria-hidden="true"><path d="M16.55 143.85a150 44 -17 0 0 286.9-87.7" stroke="#edbcff" stroke-width="1.7" fill="none"/><circle cx="89" cy="163" r="3" fill="#fff"/></svg></figure>
+<div id=note role=status>What’s on your mind?</div>
+<form><input id=name placeholder="Your name (optional)" aria-label="Your name" maxlength=32 autocomplete=off><input id=question placeholder="Ask a yes or no question…" aria-label="Question" maxlength=160 autocomplete=off enterkeyhint=go><button id=ask>Ask the 8-Ball ✦</button></form>
+<footer>Just for fun · Answers are random</footer></main>
+<script>
+const $=s=>document.querySelector(s),q=$('#question'),face=$('#face'),ball=$('#ball'),voice=$('#voice'),motion=$('#motion'),note=$('#note')
+const answers=['Yes, definitely','It is decidedly so','Without a doubt','Reply hazy, try again','Ask again later','Better not tell you now','My sources say no','Outlook not so good','Very doubtful']
+let busy=false,talk=false,enabled=false,previous,peak=0,last=-3000
+function ask(){
+ if(busy)return
+ if(!q.value.trim()){note.textContent='Ask a yes or no question first.';q.focus();return}
+ const name=$('#name').value.trim(),answer=answers[Math.floor(Math.random()*answers.length)]
+ busy=true;q.blur();$('#name').blur();q.readOnly=$('#name').readOnly=true;$('#ask').disabled=true
+ ball.className='busy';face.textContent='8';note.textContent='Reading the stars…'
+ setTimeout(()=>{
+  face.textContent=answer;ball.className='answer';note.textContent=(name?name+', ':'')+answer+'.'
+  if(talk&& !document.hidden){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(note.textContent))}
+  busy=false;q.readOnly=$('#name').readOnly=false;$('#ask').disabled=false;$('#ask').textContent='Ask again ✦'
+ },matchMedia('(prefers-reduced-motion:reduce)').matches?100:880)
+}
+$('form').onsubmit=e=>{e.preventDefault();ask()};ball.onclick=ask
+for(let field of [q,$('#name')])field.oninput=()=>{ball.className='';face.textContent='8';note.textContent='Tap the ball or press Ask.';$('#ask').textContent='Ask the 8-Ball ✦'}
+if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)voice.hidden=true
+voice.onclick=()=>{talk=!talk;voice.textContent=talk?'Voice on':'Voice off';voice.setAttribute('aria-pressed',talk);if(!talk)speechSynthesis.cancel()}
+function shake(e){
+ if(!enabled||busy||document.hidden)return
+ const a=e.accelerationIncludingGravity||e.acceleration
+ if(!a)return
+ const v=[a.x,a.y,a.z],now=performance.now()
+ if(previous&&Math.hypot(...v.map((x,i)=>x-previous[i]))>15&&now-last>2400){
+  if(peak&&now-peak<550&&now-peak>55){last=now;peak=0;ask()}
+  else if(!peak||now-peak>=550)peak=now
+ }
+ previous=v
+}
+function toggle(on){
+ enabled=on;peak=0;previous=null;motion.textContent=on?'Shake on':'Enable shake';motion.setAttribute('aria-pressed',on)
+ if(on)addEventListener('devicemotion',shake);else removeEventListener('devicemotion',shake)
+ note.textContent=on?'Shake your phone twice to ask.':'Shake off. Tap the ball to ask.'
+}
+motion.onclick=async()=>{
+ if(enabled)return toggle(false)
+ try{
+  if(!window.DeviceMotionEvent)throw Error()
+  if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted')throw Error()
+  toggle(true)
+ }catch{note.textContent='Motion unavailable. Tap the ball to ask.'}
+}
+</script></html>
