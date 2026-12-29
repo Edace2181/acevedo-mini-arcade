@@ -35,8 +35,9 @@ button:focus-visible{outline:3px solid #79ffed;outline-offset:2px}
  #guide footer{color:#b5c6e2;font-size:.88em}
  #use:before{content:'E  ·  '}
 }
+#music{position:absolute;right:3%;top:9.5%;z-index:3;font:800 15px system-ui;min-width:44px;min-height:44px;padding:0 6px;color:#93f7e5;border-radius:12px;touch-action:manipulation}#music[aria-pressed=false]{color:#bcc5d6}
 </style>
-<main><canvas width="840" height="1400" aria-label="Skybound. Tap or press Space to flap. P pauses."></canvas><div id="ui"></div><div id="notice" aria-live="polite" style="pointer-events:none"></div></main><aside id="guide" aria-label="Keyboard controls"><header>SKYBOUND &nbsp; / &nbsp; KEYBOARD</header><strong>Flight controls</strong>
+<main><canvas width="840" height="1400" aria-label="Skybound. Tap or press Space to flap. P pauses."></canvas><div id="ui"></div><button id="music" aria-label="Music on; tap to mute" title="Music on/off" aria-pressed="true">♫</button><audio id="flightMusic" preload="metadata" loop src="skybound-classic-mango-flight.mp3"></audio><audio id="bossMusic" preload="metadata" loop src="skybound-classic-talon-rising.mp3"></audio><div id="notice" aria-live="polite" style="pointer-events:none"></div></main><aside id="guide" aria-label="Keyboard controls"><header>SKYBOUND &nbsp; / &nbsp; KEYBOARD</header><strong>Flight controls</strong>
 <section><div>Flap <kbd>W &nbsp; ↑ &nbsp; Space</kbd></div><div>Fire <kbd>J &nbsp; / &nbsp; X</kbd></div><div>Pause <kbd>Esc &nbsp; / &nbsp; P</kbd></div><div>Choose <kbd>↑ ↓ &nbsp; Enter</kbd></div></section>
 <footer>Classic · Tap to flap. Fire when Talon is vulnerable.</footer></aside>
 <script>
@@ -78,12 +79,32 @@ function screen(m){
   if(resetClock){runMs=0;resetClock=false}
   clockStart=performance.now()
  }
- mode=m;notice.textContent='';ui.innerHTML=''}
+ mode=m;notice.textContent='';ui.innerHTML='';musicSync()}
 let practice=false,arena=false,charge=0,cycle=0,age=0,loot=[],haz=[],nextDrop=0,drop=0,shot=null,aim=0,fall=0;
 const dy=()=>325+118*sin(age*(bossHP===1?2:1.25)),period=()=>bossHP===1?4:4.6;
 const exposed=()=>arena&&cycle>(bossHP===2?1.1:2.35)&&cycle<period()-.18&&!shot&&bossHP;
+const musicTracks=[document.querySelector('#flightMusic'),document.querySelector('#bossMusic')],musicBtn=document.querySelector('#music')
+let musicOn=true,musicReady=false,musicIndex=-1
+try{musicOn=localStorage.getItem('ags.skyclassic.music')!=='off'}catch{}
+musicTracks.forEach(a=>a.volume=.52)
+function musicLabel(){musicBtn.textContent=musicOn?'♫':'♫×';musicBtn.setAttribute('aria-pressed',String(musicOn));musicBtn.setAttribute('aria-label',musicOn?'Music on; tap to mute':'Music off; tap to enable')}
+function musicStop(){musicTracks.forEach(a=>a.pause())}
+function musicSync(){
+ if(!musicReady||!musicOn||mode!=='play'||document.hidden){musicStop();return}
+ const idx=arena?1:0
+ if(idx!==musicIndex){musicStop();musicTracks[idx].currentTime=0;musicIndex=idx}
+ if(musicTracks[idx].paused)musicTracks[idx].play().catch(()=>{})
+}
+musicBtn.onclick=()=>{
+ musicOn=!musicOn;musicReady=true
+ try{localStorage.setItem('ags.skyclassic.music',musicOn?'on':'off')}catch{}
+ musicLabel();musicSync()
+}
+musicLabel()
+document.addEventListener('pointerup',()=>{if(mode==='play'){musicReady=true;musicSync()}})
+window.addEventListener('pagehide',musicStop)
 function enter(){
- arena=true;hp=3;age=cycle=charge=nextDrop=drop=fall=0;shot=null;loot=[];haz=[];balls=[];inv=1;
+ arena=true;hp=3;age=cycle=charge=nextDrop=drop=fall=0;shot=null;loot=[];haz=[];balls=[];inv=1;musicSync();
 }
 function strike(){
  if(mode!=='play'||charge<3||!exposed())return;
@@ -189,10 +210,10 @@ function ready(n,retry=false,demo=false){
  finish=gates.at(-1).x+210;
  panel('Island '+(n+1)+' / 10   •   '+(retry?'Retry':'Get ready'),worlds[n].name,'<p>'+worlds[n].hint+'</p><p>Tap or press Space to flap. Grab 3 gold worms for a shortcut. Blue berries let you fly through walls for 5 seconds.</p>',row(button('Map','map()'),button('Fly!','start()',true)))
 }
-function start(){if(mode!=='ready')return;if(practice){dist=finish-X;enter()}screen('play');ui.innerHTML='<button id="pause" aria-label="Pause" onclick="pause()">Ⅱ</button>';flap()}
+function start(){if(mode!=='ready')return;musicReady=true;if(practice){dist=finish-X;enter()}screen('play');ui.innerHTML='<button id="pause" aria-label="Pause" onclick="pause()">Ⅱ</button>';flap()}
 function flap(){if(mode==='play'){v=-285;burst(X-14,y,cream,3)}}
 function pause(){if(mode!=='play')return;screen('pause');panel('Island '+(level+1),worlds[level].name,'<p>Clear the stage, rescue the chick, and collect three golden worms for all three stars.</p>',row(button('Map','map()'),button('Resume','resume()',true)))}
-function resume(){screen('play');ui.innerHTML='<button id="pause" aria-label="Pause" onclick="pause()">Ⅱ</button>'}
+function resume(){musicReady=true;screen('play');ui.innerHTML='<button id="pause" aria-label="Pause" onclick="pause()">Ⅱ</button>'}
 function end(win){
  screen(win?'win':'lost');hatch=time;
  if(practice){panel('Practice • No campaign rewards',win?'Talon retreats!':'Try another run','<p>Flap to dodge the red lanes. Blue berries grant five seconds of protection. Beat Island 10 to unlock Ember.</p>',row(button('Home','home()'),button('Again','ready(9,false,true)',true)));return}
