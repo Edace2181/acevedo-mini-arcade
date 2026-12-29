@@ -1,0 +1,165 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Prism Tide · Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 10%,#352454,transparent 63%),radial-gradient(ellipse at 0 90%,#073d4c,transparent 62%),#070e23;min-height:100dvh;display:grid;place-items:center;color:#f5f4ff;font:700 15px system-ui;user-select:none}
+main{width:min(96vw,calc((100dvh - 174px)*.7),470px);display:grid;gap:9px;min-width:270px}header,nav{display:flex;gap:6px;align-items:center;justify-content:space-between}
+button,a,select{font:inherit;color:inherit;background:linear-gradient(#283457,#151f40);border:1px solid #52638c;border-radius:13px;min-height:44px;padding:0 9px;display:grid;place-items:center;cursor:pointer;text-decoration:none;touch-action:manipulation;color-scheme:dark}
+b{color:#87fff1;font:italic 1000 clamp(16px,4.6vw,23px) system-ui;letter-spacing:-1px}i{color:white}figure{position:relative;margin:0}canvas{display:block;width:100%;touch-action:none}
+nav button{flex:1;padding:0;min-height:55px;font-size:21px}nav button:nth-child(2),#go{background:linear-gradient(125deg,#99fff6,#48bff6);color:#051a36;border:none}nav button:last-child{background:linear-gradient(125deg,#ffd986,#ff9869);color:#231539;font-size:16px}
+button:active{transform:scale(.96)}footer,p{font-size:13px;text-align:center;color:#c5d4ec;margin:0}
+article{position:absolute;inset:0;display:grid;place-items:center;background:#070d2380;border-radius:20px}
+section{width:94%;padding:16px;display:grid;gap:12px;text-align:center;background:linear-gradient(150deg,#292457,#0a1730);border:1px solid #817fc6;border-radius:20px;box-shadow:0 10px 36px #01051799}
+h1{margin:0;font:italic 1000 30px system-ui}small{color:#6affe6;letter-spacing:3px}select{width:100%;font-size:16px;background:#14233d}
+[hidden]{display:none!important}
+@media(orientation:landscape) and (max-height:600px){main{width:auto;grid-template-columns:67dvh min(42vw,300px);align-items:center}figure{grid-area:1/1/4/2}header{flex-wrap:wrap}nav{display:grid;grid-template-columns:1fr 1fr}article{position:fixed;z-index:2}section{max-width:330px;gap:5px}}
+</style>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>PRISM <i>TIDE</i></b><button id=pause>Pause</button></header>
+<figure><canvas width=784 height=1120 aria-label="Prism Tide. Match three gems in a line."></canvas>
+<article><section><small>ACEVEDO ARCADE</small><h1>Prism Tide</h1><p id=note>Line up 3 or more matching gems across, down or diagonally. Chain clears to multiply your score.</p>
+<p>Clear 24 gems to charge a Tide. Your next stack washes away every gem matching its bottom color.</p>
+<select aria-label="Game speed" id=mode><option>Chill · steady speed</option><option>Classic · speeds up</option></select><button id=go>Play ▸</button><button id=reset hidden>New game</button></section></article></figure>
+<nav><button aria-label=Left>←</button><button aria-label="Cycle gems">↻</button><button aria-label=Right>→</button><button>Drop</button></nav><footer>Slide to move · Tap to cycle · Swipe down to drop</footer></main>
+<script>
+const $=s=>document.querySelector(s),g=$('canvas').getContext('2d'),mode=$('#mode'),panel=$('article')
+g.scale(2,2)
+const hues=[343,176,42,270,99,213],C=7,H=14
+let cols,piece,next,x,y,points,cleared,charge,chain,phase='intro',paused=false,timer,marks,particles=[],best,lit,bag=[],finger,last=0,banner='',ttl=0
+function trio(){
+ return Array.from({length:3},()=>{
+  if(!bag.length)bag=Array.from({length:18},(_,i)=>i%6)
+  return bag.splice(Math.floor(Math.random()*bag.length),1)[0]
+ })
+}
+function init(){
+ cols=Array.from({length:C},()=>[]);bag=[];next=trio();charge=cleared=points=chain=ttl=0;marks=new Set;particles=[];best=0
+ try{best=Number(localStorage.getItem('tide'+mode.value))||0}catch{}
+ spawn()
+}
+function spawn(){
+ piece=next;next=trio();x=3;y=11;chain=timer=0;phase='fall';lit=charge>=24;finger=null
+ if(cols[x].length>y){phase='over';show('Harbor full',points+' points · Best '+best,'Play again')}
+}
+function show(title,note,btn){
+ panel.hidden=false;$('h1').textContent=title;$('#note').textContent=note;$('#go').textContent=btn;mode.hidden=paused;$('#reset').hidden=!paused;finger=null
+}
+function pause(){
+ if(!panel.hidden)return
+ paused=true;show('Paused','← → move · ↑ cycle · ↓ soft drop · Space drop','Resume')
+}
+function play(){
+ if(!paused)init()
+ paused=false;panel.hidden=true;last=performance.now()
+}
+$('#go').onclick=play;$('#reset').onclick=()=>{paused=false;play()};$('#pause').onclick=pause
+onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
+function find(){
+ const set=new Set
+ cols.forEach((col,i)=>col.forEach((v,j)=>{
+  for(const [a,b] of [[0,1],[1,0],[1,1],[1,-1]]){
+   if(cols[i+a]?.[j+b]===v&&cols[i+2*a]?.[j+2*b]===v)
+    for(let k=0;k<3;k++)set.add((i+k*a)*H+j+k*b)
+  }
+ }))
+ return set
+}
+function resolve(tide=false){
+ marks=find()
+ if(tide){
+  charge=0
+  cols.forEach((col,i)=>col.forEach((v,j)=>{if(v===piece[0])marks.add(i*H+j)}))
+ }
+ if(!marks.size){spawn();return}
+ phase='flash';timer=0;chain++
+ const add=marks.size*10*chain;points+=add;cleared+=marks.size;charge=Math.min(24,charge+marks.size)
+ banner=(tide?'TIDE':chain>1?'×'+chain+' CHAIN':'')+' +'+add;ttl=.8
+ if(points>best){best=points;try{localStorage.setItem('tide'+mode.value,best)}catch{}}
+}
+function tick(dt){
+ timer+=dt;ttl-=dt
+ particles=particles.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=420*dt;return (p.t-=dt)>0})
+ if(phase==='flash'&&timer>.29){
+  cols=cols.map((col,i)=>col.filter((v,j)=>{
+   if(!marks.has(i*H+j))return true
+   for(let k=0;k<6;k++)particles.push({x:20+i*40,y:540-j*40,dx:Math.random()*190-95,dy:-Math.random()*200,t:.39,h:hues[v]})
+   return false
+  }))
+  resolve()
+ }else if(phase==='fall'&&timer>=(mode.selectedIndex?Math.max(.24,.8-Math.floor(cleared/30)*.055):1.03))act('down')
+}
+function act(a){
+ if(!panel.hidden||phase!=='fall')return
+ if(a==='cycle')piece.push(piece.shift())
+ if(a==='left'||a==='right'){
+  const n=x+(a==='left'?-1:1)
+  if(cols[n]&&cols[n].length<=y)x=n
+ }
+ if(a==='drop'||a==='down'){
+  timer=0
+  if(a==='down'&&y>cols[x].length){y--;return}
+  cols[x].push(...piece);resolve(lit)
+ }
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>act(['left','cycle','right','drop'][i]))
+onkeydown=e=>{
+ if(!panel.hidden)return
+ let a={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'cycle',Space:'drop'}[e.code]
+ if(a){e.preventDefault();if(!e.repeat||!['drop','cycle'].includes(a))act(a)}
+ if(e.code==="Escape"||e.code==="KeyP"){e.preventDefault();pause()}
+}
+const canvas=$('canvas')
+canvas.onpointerdown=e=>{
+ if(finger||phase!=='fall')return
+ canvas.setPointerCapture(e.pointerId);finger={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
+}
+canvas.onpointermove=e=>{
+ if(finger?.id!==e.pointerId)return
+ let step=canvas.clientWidth/11
+ while(Math.abs(e.clientX-finger.x)>=step){
+  let dir=Math.sign(e.clientX-finger.x);act(dir>0?'right':'left');finger.x+=dir*step;finger.moved=true
+ }
+}
+canvas.onpointerup=e=>{
+ if(finger?.id!==e.pointerId)return
+ if(e.clientY-finger.y>35)act('drop');else if(!finger.moved)act('cycle')
+ finger=null
+}
+canvas.onpointercancel=()=>finger=null
+function box(x,y,w,h,col,r=0){g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function txt(t,x,y,size,col='#fff'){g.fillStyle=col;g.textAlign='center';g.font='900 '+size+'px system-ui';g.fillText(t,x,y)}
+function poly(p,col){g.fillStyle=col;g.beginPath();for(let a of p)g.lineTo(...a);g.closePath();g.fill()}
+function gem(x,y,v,alpha=1){
+ g.save();g.translate(x,y);g.globalAlpha=alpha
+ let h=hues[v],n=[4,6,8,5,3,4][v],r=v===4?20:18
+ let pts=Array.from({length:n},(_,i)=>{let a=i*2*Math.PI/n-Math.PI/2+(v===5?Math.PI/4:0);return [Math.cos(a)*r,Math.sin(a)*r+(v===4?3:0)]})
+ let color=l=>'hsl('+h+' 95% '+l+'%)'
+ poly(pts,color(44))
+ let inner=pts.map(([a,b])=>[a*.57,b*.57-1])
+ pts.forEach((p,i)=>{let j=(i+1)%n;poly([p,pts[j],inner[j],inner[i]],color(54-(p[1]+pts[j][1])*.88-p[0]*.5))})
+ poly(inner,color(64));poly([inner[0],inner[1],[-2,0],inner[n-1]],'#ffffff60');box(-5,-7,5,3,'#ffffffbd',2)
+ g.restore()
+}
+function draw(){
+ g.clearRect(0,0,392,560);box(0,0,280,560,'#080f28',16)
+ for(let i=0;i<7;i++){
+  box(1+i*40,2,38,556,x===i&&phase==='fall'?'#284456':'#111a35',8)
+  for(let j=0;j<14;j++)box(18+i*40,18+j*40,3,3,'#435278',2)
+  cols[i].forEach((v,j)=>gem(20+i*40,540-j*40,v,marks.has(i*H+j)&&timer<.16?.25:1))
+ }
+ if(phase==='fall')piece.forEach((v,j)=>{
+  if(y>cols[x].length)gem(20+x*40,540-(cols[x].length+j)*40,v,.24)
+  gem(20+x*40,540-(y+j)*40,v)
+ })
+ for(let p of particles)box(p.x,p.y,4,4,'hsl('+p.h+' 90% 75%)',2)
+ box(290,0,102,560,'#101934',16)
+ const label=(s,y)=>txt(s,341,y,12,'#91aecf')
+ label('NEXT',29);next.forEach((v,i)=>gem(341,143-i*41,v))
+ label('SCORE',204);txt(points,341,231,21,'#ffdb76')
+ label('BEST',268);txt(best,341,293,18)
+ label('CLEARED',333);txt(cleared,341,358,19)
+ label('TIDE',408);txt(charge===24?'READY':charge+'/24',341,432,16,'#67ffed')
+ for(let i=0;i<24;i++)box(308+i%6*11,450+Math.floor(i/6)*11,9,8,i<charge?'#6ef9ea':'#344469',2)
+ txt(mode.selectedIndex?'LV '+(1+Math.min(11,Math.floor(cleared/30))):'CHILL',341,534,15)
+ if(ttl>0){box(51,250,178,43,'#0c1036ef',14);txt(banner,140,279,21,'#fff5a2')}
+}
+function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(panel.hidden)tick(dt);draw();requestAnimationFrame(frame)}
+init();requestAnimationFrame(frame)
+</script></html>
