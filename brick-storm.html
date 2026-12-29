@@ -1,0 +1,205 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Brick Storm • Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#26204b,#040818 78%);color:white;font:700 15px system-ui;min-height:100dvh;display:grid;place-items:center;user-select:none}
+main{width:min(96vw,calc((100dvh - 94px)*.6),460px)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:4px}
+button,a,select{color:inherit;font:inherit;border-radius:12px;background:#1a2340;border:1px solid #425680;cursor:pointer;text-decoration:none;min-height:44px;padding:0 10px;display:grid;place-items:center;touch-action:manipulation;color-scheme:dark}
+b{font:italic 1000 clamp(15px,4.8vw,23px) system-ui;letter-spacing:-1px;color:#ffce61}i{color:#fff}
+figure{margin:6px 0;position:relative;border-radius:18px;overflow:hidden;border:1px solid #40608b}
+canvas{width:100%;display:block;touch-action:none}
+article{position:absolute;inset:0;display:grid;align-items:center;background:#03071e70;padding:6%;overflow:auto}section{padding:16px;background:linear-gradient(150deg,#222e54,#0c122c);border:1px solid #5f78aa;border-radius:20px;text-align:center;display:grid;gap:10px}
+small{color:#67eaff;letter-spacing:2px}h1,p{margin:0}h1{font:italic 1000 30px system-ui;letter-spacing:-1px}p,footer{font-size:13px;color:#c2d5ec}#go{color:#21172f;background:linear-gradient(120deg,#ffe987,#ff9a43);font-size:18px;border:none}
+[hidden]{display:none!important}select{width:100%;font-size:16px}
+@media(orientation:landscape){main{display:grid;grid-template-columns:57dvh min(42vw,240px);width:auto;gap:12px}figure{grid-area:1/1/3/2;margin:0}header,footer{flex-direction:column;justify-content:center;gap:12px}article{position:fixed;inset:0;justify-content:center}section{max-width:340px;gap:5px}}
+</style>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>BRICK <i>STORM</i></b><button id=pause>Pause</button></header>
+<figure><canvas width=720 height=1200 aria-label="Brick Storm. Drag to steer, tap to launch."></canvas>
+<article hidden><section><small>ACEVEDO ARCADE</small><h1></h1><p></p><select id=speed aria-label="Ball speed"><option>Chill · 75%</option><option>Classic · 100%</option><option>Turbo · 130%</option></select><select id=stages aria-label="Unlocked stages"></select><button id=go>Resume</button><button id=retry>Restart stage</button></section></article></figure>
+<footer><span id=zone></span><span id=record></span></footer></main>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('article'),speed=$('#speed'),stages=$('#stages')
+g.scale(2,2)
+const worlds=['Coral Bay','Frost Spires','Jade Jungle','Solar Forge','Violet Rift','Storm Citadel']
+const bosses=['Claw','Frostbite','Thorn','Flare','Specter','Tempest']
+const palette=['#ff7754','#5fdfff','#48e6a0','#ffb338','#c782ff','#ff497c']
+const powers=['Fireball','Auto laser','Multiball','Expand','Magnet','Shield','Extra life'],icons=['F','L','3','↔','M','S','♥'],colors=['#ff7344','#ff5bba','#b594ff','#9fff74','#66f5ee','#ffdb53','#ff5977']
+const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),pick=n=>Math.floor(Math.random()*n)
+let data={stage:1,open:1,best:0,speed:1}
+try{Object.assign(data,JSON.parse(localStorage.getItem('ags.storm1')))}catch{}
+function save(){try{localStorage.setItem('ags.storm1',JSON.stringify(data))}catch{}}
+let idle=0,n,w,accent,bricks,boss,balls,drops,shots,sparks,enemy,life,score,base=0,x,target,time,state,wide,laser,mag,fire,shield,cool,toast,msg,keys={},aim,held,damage,count
+function ball(x,y,a){return {x,y,u:Math.sin(a),v:-Math.cos(a),trail:[]}}
+function serve(){
+ idle=0;x=target=180;balls=[];enemy=[];shots=[];drops=[];wide=laser=mag=fire=cool=toast=0;shield=false;held=true;aim=.32
+}
+function start(level,points=0){
+ n=level;data.stage=n;w=Math.floor((n-1)/5);accent=palette[w];life=3;score=base=points;time=count=damage=0;bricks=[];sparks=[];serve();state='play';menu.hidden=true
+ boss=n%5?null:{x:180,y:106,hp:5+w,max:5+w,cd:3}
+ const rows=boss?2:4+w%3+Math.floor((n%5)/3)
+ for(let j=0;j<rows;j++)for(let i=0;i<8;i++){
+  let a=Math.abs(i-3.5),pattern=(n-1)%5
+  if(!boss&&[j===0&&a>2.5,a+j>rows+.5,(i+j+w)%4===0,a<1&&j>0][pattern])continue
+  let k=(i*7+j*3+n)%13,type=k===0||k===6?'bomb':k===2?'ice':k===3&&n>2?'metal':k===9?'glass':''
+  bricks.push({x:26+i*44,y:(boss?174:75)+j*23+(!boss?(w*7+Math.round(8*Math.sin(a*w))):0),type,hp:type==='metal'?3:type==='ice'?2:1,col:palette[(j+w)%6]})
+ }
+ $('#zone').textContent=n+' / 30 · '+worlds[w];$('#record').textContent='Best '+data.best
+ speed.selectedIndex=data.speed;save()
+}
+function panel(s,title,body,label){
+ state=s;keys={};menu.hidden=false;$('h1').textContent=title;$('p').textContent=body;$('#go').textContent=label
+ stages.replaceChildren(...Array.from({length:data.open},(_,i)=>new Option((i+1)+' · '+worlds[Math.floor(i/5)],i+1)))
+ stages.value=n;$('#retry').hidden=s!=='pause'
+}
+function pause(){pointer=null;if(state==='play')panel('pause','Paused','Slide to steer. Tap or press Space to launch. Catch capsules for powers. Break the boss and its guards.','Resume')}
+$('#pause').onclick=pause;onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
+speed.onchange=()=>{data.speed=speed.selectedIndex;save()}
+stages.onchange=()=>{$('#go').textContent='Play stage '+stages.value}
+$('#go').onclick=()=>{
+ if(+stages.value!==n)return start(+stages.value)
+ if(state==='pause'){state='play';menu.hidden=true}
+ else if(state==='clear')start(n+1,score)
+ else start(state==='won'?1:n)
+}
+$('#retry').onclick=()=>start(n,base)
+function launch(){if(held&&state==='play'){balls.push(ball(x,506,aim));held=false}}
+let pointer=null
+function steer(e){
+ let r=c.getBoundingClientRect();target=(e.clientX-r.left)*360/r.width
+ if(held){aim=clamp((180-target)/225,-.8,.8)+.12;x=clamp(target,45,315)}
+}
+c.onpointerdown=e=>{if(state!=='play')return;pointer=e.pointerId;c.setPointerCapture(pointer);steer(e);if(held)x=clamp(target,45,315)}
+c.onpointermove=e=>{if(pointer===e.pointerId)steer(e)}
+c.onpointerup=e=>{if(pointer===e.pointerId){pointer=null;launch()}}
+c.onpointercancel=()=>pointer=null
+onkeydown=e=>{if(state!=='play')return;if(e.code==='Escape'||e.code==='KeyP')pause();if(e.code==='Space'){e.preventDefault();launch()}keys[e.code]=true}
+onkeyup=e=>keys[e.code]=false
+function burst(b,col){for(let i=0;i<9;i++)sparks.push({x:b.x,y:b.y,u:pick(230)-115,v:pick(210)-130,t:.38,col})}
+function gain(k){
+ msg=powers[k];toast=1.25
+ if(k===0)fire=7
+ if(k===1)laser=8
+ if(k===2){if(held)launch();const b=balls[0]||{x,y:506};for(let a of [-.56,.56])if(balls.length<5)balls.push(ball(b.x,b.y,a))}
+ if(k===3)wide=10
+ if(k===4)mag=8
+ if(k===5)shield=true
+ if(k===6)life++
+}
+function hit(b,force=false){
+ if(b.hp<=0)return
+ idle=0;b.hp-=force?3:1;burst(b,b.col||accent);score+=10
+ if(b.hp>0||b===boss)return
+ if(++count%5===2||b.type==="glass")drops.push({x:b.x,y:b.y,k:pick(7)})
+ if(b.type==='bomb')for(let z of bricks)if(z.hp>0&&Math.abs(z.x-b.x)<46&&Math.abs(z.y-b.y)<25)hit(z,true)
+}
+function lost(){
+ if(--life>0)serve()
+ else panel('lost','Try again','Stage '+n+' · '+score+' points · Your checkpoint is safe.','Retry stage')
+}
+function tick(dt){
+ time+=dt;wide-=dt;laser-=dt;mag-=dt;fire-=dt;toast-=dt;damage-=dt;cool-=dt
+ const h=damage>0?30:wide>0?66:45
+ let dir=+(!!(keys.ArrowRight||keys.KeyD))-(!!(keys.ArrowLeft||keys.KeyA))
+ if(dir){target=x+dir*420*dt;if(held)aim=clamp((180-target)/225,-.8,.8)+.12}
+ x=clamp(x+clamp(target-x,-1500*dt,1500*dt),h,360-h)
+ sparks=sparks.filter(p=>{p.x+=p.u*dt;p.y+=p.v*dt;p.v+=500*dt;return (p.t-=dt)>0})
+ if(held)return
+ if((idle+=dt)>16){idle=0;gain(1)}
+ if(boss&&boss.hp>0){
+  boss.x=180+115*Math.sin(time*(1+w*.17));boss.y=98+14*Math.sin(time*2)
+  if((boss.cd-=dt)<0){boss.cd=3.6-w*.22;for(let i=-Math.floor(w/2);i<=Math.floor(w/2);i++)enemy.push({x:boss.x,y:boss.y,u:clamp((x-boss.x)*.35,-70,70)+i*40})}
+ }
+ if(laser>0&&cool<=0){cool=.33;for(let i of [-1,1])shots.push({x:x+i*(h-7),y:510})}
+ let targets=boss?[...bricks,boss]:bricks
+ const contact=(b,r)=>targets.find(z=>z.hp>0&&Math.abs(z.x-b.x)<(z===boss?38:20)+r&&Math.abs(z.y-b.y)<(z===boss?22:10)+r)
+ shots=shots.filter(b=>{b.y-=dt*540;let z=contact(b,2);if(z)hit(z);return !z&&b.y>35})
+ for(let b of balls){
+  const step=(310+w*12)*[.75,1,1.3][data.speed]*dt,old=b.y
+  b.trail.unshift([b.x,b.y]);if(b.trail.length>12)b.trail.pop()
+  b.x+=b.u*step;b.y+=b.v*step
+  if(b.x<7||b.x>353){b.x=clamp(b.x,7,353);b.u*=-1}
+  if(b.y<44){b.y=44;b.v=Math.abs(b.v)}
+  let z=contact(b,7)
+  if(z){
+   hit(z,fire>0&&z!==boss)
+   if(fire<=0||z===boss){
+    if(Math.abs(old-z.y)>=(z===boss?29:17)){b.v*=-1;b.y=z.y+Math.sign(old-z.y)*(z===boss?29:17)}
+    else {let sign=Math.sign(b.x-z.x)||1;b.u=sign*Math.abs(b.u);b.x=z.x+sign*(z===boss?45:27)}
+   }
+  }
+  if(b.v>0&&old<509&&b.y>=509&&Math.abs(b.x-x)<h+7){
+   if(mag>0&&balls.length===1){held=true;balls=[];aim=.3;break}
+   let a=clamp((b.x-x)/h,-1,1)*1.08
+   if(Math.abs(a)<.1)a=.13
+   b.u=Math.sin(a);b.v=-Math.cos(a);b.y=508;burst(b,'#76fff2')
+  }
+  if(b.y>548&&shield&&b.v>0){shield=false;b.v*=-1}
+ }
+ balls=balls.filter(b=>b.y<580)
+ drops=drops.filter(b=>{b.y+=dt*154;if(Math.abs(b.y-522)<15&&Math.abs(b.x-x)<h+10){gain(b.k);return false}return b.y<560})
+ enemy=enemy.filter(b=>{b.x+=b.u*dt;b.y+=dt*162;if(Math.abs(b.y-522)<12&&Math.abs(b.x-x)<h+5){if(damage<=0){if(shield)shield=false;else {damage=2.5;toast=1;msg="Paddle shrunk!"}}return false}return b.y<555})
+ if(score>data.best){data.best=score;$('#record').textContent='Best '+score;save()}
+ if(!targets.some(z=>z.hp>0)){
+  data.open=Math.max(data.open,Math.min(30,n+1));data.stage=Math.min(30,n+1);save()
+  panel(n===30?'won':'clear',n===30?'Storm conquered!':'Stage '+n+' clear',score+' points · '+(n===30?'All six bosses defeated':'Checkpoint saved'),n===30?'Play again':'Next stage ▸');return
+ }
+ if(life<=0){life=1;lost()}else if(!balls.length&&!held)lost()
+}
+function rect(x,y,w,h,col,r=0){g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function text(t,x,y,size,col='#fff',align='center'){g.fillStyle=col;g.font='900 '+size+'px system-ui';g.textAlign=align;g.fillText(t,x,y)}
+function draw(){
+ const bg=g.createLinearGradient(0,0,0,600)
+ bg.addColorStop(0,'#090b26');bg.addColorStop(.68,accent+'66');bg.addColorStop(1,'#0d1936')
+ rect(0,0,360,600,'#10102c');rect(0,0,360,600,bg)
+ for(let i=1;i<85;i++)rect(i*137%360,i*i*31%465,1.6,1.6,'#ffffff66')
+ g.save();g.globalAlpha=.45
+ const sun=90+(w%3)*90
+ rect(sun-56,308,112,112,accent,56)
+ for(let j=0;j<8;j++)rect(sun-58,353+j*8,116,1+j*.6,'#181437')
+ g.restore()
+ for(let k=0;k<2;k++){
+ g.beginPath();g.moveTo(0,600)
+ for(let i=0;i<=30;i++)g.lineTo(i*12,417+k*30-Math.cos(i*.4+w)*25-Math.sin(i*13.2+w*2+k)*19)
+ g.lineTo(360,600);g.fillStyle=k?'#0a1029':'#191939';g.fill()
+ }
+ for(let i=-8;i<=8;i++){g.beginPath();g.moveTo(180+i*16,455);g.lineTo(180+i*80,600);g.strokeStyle=accent+'33';g.stroke()}
+ for(let i=0;i<9;i++)rect(0,455+i*i*2,360,1,accent+'33')
+ rect(0,0,360,36,'#0a122b');text('LV '+String(n).padStart(2,'0'),14,24,15,'#8affff','left');text(String(score).padStart(6,'0'),180,24,18);text(life<=5?'♥'.repeat(Math.max(0,life)):'♥ × '+life,345,25,18,'#ff6987','right')
+ for(let b of bricks)if(b.hp>0){
+ let col=({ice:'#90efff',metal:'#a5abc6',bomb:'#ff4664',glass:'#c195ff'})[b.type]||b.col
+ rect(b.x-20,b.y-9,40,20,'#060921',5);rect(b.x-20,b.y-10,40,18,col,4)
+ rect(b.x-18,b.y-9,36,3,'#ffffff88',2);rect(b.x-19,b.y+3,38,5,'#13113c44',2)
+ if(b.type)text(b.type==='bomb'?'✹':b.type==='glass'?'◇':b.type==='ice'?'❄'+b.hp:'▣'+b.hp,b.x,b.y+4,13,'#151534')
+ }
+ if(boss&&boss.hp>0){
+ let {x,y,hp,max}=boss
+ text(bosses[w].toUpperCase()+'   '+hp+' / '+max,180,52,12)
+ rect(x-38,y-20,76,40,accent,13);rect(x-31,y-13,62,23,'#080824',9)
+ for(let i of [-1,1]){rect(x+i*16-6,y-6,12,9,boss.cd<.6?'#ff3244':'#fff',4);rect(x+i*37-5,y-26,10,25,accent,5)}
+ rect(x-24,y+13,48*hp/max,4,'#fff',2)
+ }
+ for(let b of drops){rect(b.x-13,b.y-13,26,26,colors[b.k],13);text(icons[b.k],b.x,b.y+5,14,'#10122b')}
+ for(let b of shots)rect(b.x-2,b.y,4,15,'#ff7bdd',2)
+ for(let b of enemy){rect(b.x-7,b.y-7,14,14,'#ff244f',7);text('!',b.x,b.y+4,12)}
+ for(let b of sparks)rect(b.x,b.y,4,4,b.col)
+ if(held){
+ for(let i=1;i<9;i++)rect(x+Math.sin(aim)*i*10-1,506-Math.cos(aim)*i*10,3,3,'#ffffff99',2)
+ text(boss?'Dodge red shots · Tap to launch':'Tap to launch',180,392,18)
+ }
+ for(let b of held?[ball(x,506,aim)]:balls){
+ let col=fire>0?'#ff8932':'#77faff'
+ b.trail.forEach(([x,y],i)=>{g.globalAlpha=(12-i)/22;rect(x-6+i*.4,y-6+i*.4,12-i*.8,12-i*.8,col,7)})
+ g.globalAlpha=1;g.shadowBlur=20;g.shadowColor=col;rect(b.x-8,b.y-8,16,16,col,8);g.shadowBlur=0;rect(b.x-5,b.y-5,10,10,'white',5)
+ }
+ let h=damage>0?30:wide>0?66:45
+ rect(x-h,516,h*2,15,damage>0?'#ff5577':'#48e5fc',8);rect(x-h+8,517,h*2-16,5,'#ddffff',3)
+ for(let i of [-1,1])rect(x+i*(h-7)-5,515,10,17,'#ffba56',4)
+ if(shield)rect(0,554,360,4,'#ffdc60',2)
+ text(toast>0?msg:held?'‹   SLIDE TO AIM   ›':[fire>0?'Fire':'',laser>0?'Laser':'',mag>0?'Magnet':'',wide>0?'Wide':'',shield?'Shield':''].filter(Boolean).join(' · ')||'‹   SLIDE TO STEER   ›',180,581,13,'#a7eafe')
+}
+let last=0
+function frame(t){
+ let dt=Math.min(.05,(t-last)/1000);last=t
+ while(dt>0&&state==='play'){let s=Math.min(dt,1/150);tick(s);dt-=s}
+ draw();requestAnimationFrame(frame)
+}
+start(data.stage);requestAnimationFrame(frame)
+</script></html>
