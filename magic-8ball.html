@@ -26,35 +26,59 @@ footer{margin-top:18px;color:#b7afd3;font-size:12px}
 @media(max-height:650px){main{padding:6px 0}small{margin-top:6px}h1{margin:4px 0}figure{width:min(30dvh,60vw)}footer{margin-top:10px}#note{margin:3px 0 6px}}
 @media(orientation:landscape) and (max-height:540px){main{width:94vw;display:grid;grid-template-columns:42% 56%;gap:4px 2%;align-items:center}header,footer{grid-column:1/-1}figure{grid-area:2/1/6/2;width:min(25vw,56dvh)}#ball.answer #face{font-size:14px}small{display:none}form{gap:5px}h1{font-size:25px}input,#ask{min-height:44px}footer{margin:3px}}
 @media(prefers-reduced-motion:reduce){*,:before{animation:none!important}}
+#music{min-width:44px;min-height:44px;padding:0 5px}#music[aria-pressed=false]{color:#c7bed9}@media(max-width:360px){header button{margin-left:3px;padding:0 6px;font-size:12px}header a{padding:0 7px;font-size:12px}}
 </style>
-<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><button id=voice aria-pressed=false>Voice off</button><button id=motion aria-pressed=false>Enable shake</button></header>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><button id=music aria-label="Music on; tap to mute" title="Music on/off" aria-pressed="true">♫</button><button id=voice aria-pressed=false>Voice off</button><button id=motion aria-pressed=false>Enable shake</button></header>
 <small>✦　ACEVEDO ARCADE　✦</small><h1>Magic 8-Ball</h1>
 <figure><svg viewBox="0 0 320 200" aria-hidden="true"><ellipse cx="160" cy="100" rx="150" ry="44" transform="rotate(-17 160 100)" fill="none" stroke="#fcd8ff99"/><g fill="#ffdfab"><path d="M41 77l3 10 9 3-9 2-3 11-3-11-9-2 9-3ZM270 111l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/><circle cx="289" cy="39" r="4"/></g></svg>
 <button id=ball aria-label="Ask the Magic 8-Ball"><span id=face>8</span></button>
 <svg viewBox="0 0 320 200" aria-hidden="true"><path d="M16.55 143.85a150 44 -17 0 0 286.9-87.7" stroke="#edbcff" stroke-width="1.7" fill="none"/><circle cx="89" cy="163" r="3" fill="#fff"/></svg></figure>
 <div id=note role=status>What’s on your mind?</div>
 <form><input id=name placeholder="Your name (optional)" aria-label="Your name" maxlength=32 autocomplete=off><input id=question placeholder="Ask a yes or no question…" aria-label="Question" maxlength=160 autocomplete=off enterkeyhint=go><button id=ask>Ask the 8-Ball ✦</button></form>
-<footer>Just for fun · Answers are random</footer></main>
+<footer>Just for fun · Answers are random</footer><audio id=oracleMusic preload=none loop src="magic-8ball-theme.mp3"></audio></main>
 <script>
 const $=s=>document.querySelector(s),q=$('#question'),face=$('#face'),ball=$('#ball'),voice=$('#voice'),motion=$('#motion'),note=$('#note')
 const answers=['Yes, definitely','It is decidedly so','Without a doubt','Reply hazy, try again','Ask again later','Better not tell you now','My sources say no','Outlook not so good','Very doubtful']
 let busy=false,talk=false,enabled=false,previous,peak=0,last=-3000
+const musicBtn=$('#music'),musicAudio=$('#oracleMusic')
+let musicOn=true,musicStarted=false,speaking=false,speechRun=0,speechTimeout
+try{musicOn=localStorage.getItem('ags.oracle.music')!=='off'}catch{}
+musicAudio.volume=.32
+function musicLabel(){musicBtn.textContent=musicOn?'♫':'♫×';musicBtn.setAttribute('aria-pressed',String(musicOn));musicBtn.setAttribute('aria-label',musicOn?'Music on; tap to mute':'Music off; tap to enable');musicBtn.title=musicOn?'Celestial Oracle • tap to mute':'Music off'}
+function musicSync(){if(!musicOn||!musicStarted||speaking||document.hidden){musicAudio.pause();return}if(musicAudio.paused)musicAudio.play().catch(()=>{})}
+function musicStart(){musicStarted=true;musicSync()}
+musicBtn.onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('ags.oracle.music',musicOn?'on':'off')}catch{}musicLabel();musicStart()}
+musicLabel();document.addEventListener('visibilitychange',musicSync);window.addEventListener('pagehide',()=>musicAudio.pause())
+function speakAnswer(text){
+ const id=++speechRun;clearTimeout(speechTimeout);speaking=true;musicSync()
+ const done=()=>{if(id!==speechRun)return;clearTimeout(speechTimeout);speaking=false;musicSync()}
+ try{
+  speechSynthesis.cancel()
+  const utterance=new SpeechSynthesisUtterance(text)
+  utterance.onend=utterance.onerror=done
+  speechSynthesis.speak(utterance)
+  // Some devices fail to deliver completion callbacks. Resume only once speech is idle.
+  const check=()=>{if(id!==speechRun)return;if(speechSynthesis.speaking||speechSynthesis.pending)speechTimeout=setTimeout(check,1200);else done()}
+  speechTimeout=setTimeout(check,12000)
+ }catch{done()}
+}
+
 function ask(){
  if(busy)return
  if(!q.value.trim()){note.textContent='Ask a yes or no question first.';q.focus();return}
- const name=$('#name').value.trim(),answer=answers[Math.floor(Math.random()*answers.length)]
+ musicStart();const name=$('#name').value.trim(),answer=answers[Math.floor(Math.random()*answers.length)]
  busy=true;q.blur();$('#name').blur();q.readOnly=$('#name').readOnly=true;$('#ask').disabled=true
  ball.className='busy';face.textContent='8';note.textContent='Reading the stars…'
  setTimeout(()=>{
   face.textContent=answer;ball.className='answer';note.textContent=(name?name+', ':'')+answer+'.'
-  if(talk&& !document.hidden){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(note.textContent))}
+  if(talk&& !document.hidden)speakAnswer(note.textContent)
   busy=false;q.readOnly=$('#name').readOnly=false;$('#ask').disabled=false;$('#ask').textContent='Ask again ✦'
  },matchMedia('(prefers-reduced-motion:reduce)').matches?100:880)
 }
 $('form').onsubmit=e=>{e.preventDefault();ask()};ball.onclick=ask
 for(let field of [q,$('#name')])field.oninput=()=>{ball.className='';face.textContent='8';note.textContent='Tap the ball or press Ask.';$('#ask').textContent='Ask the 8-Ball ✦'}
 if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)voice.hidden=true
-voice.onclick=()=>{talk=!talk;voice.textContent=talk?'Voice on':'Voice off';voice.setAttribute('aria-pressed',talk);if(!talk)speechSynthesis.cancel()}
+voice.onclick=()=>{talk=!talk;voice.textContent=talk?'Voice on':'Voice off';voice.setAttribute('aria-pressed',talk);if(!talk){speechRun++;clearTimeout(speechTimeout);speechSynthesis.cancel();speaking=false}musicStart()}
 function shake(e){
  if(!enabled||busy||document.hidden)return
  const a=e.accelerationIncludingGravity||e.acceleration

@@ -27,16 +27,26 @@ footer{font-size:14px;color:#c0c8e6}#again{background:linear-gradient(120deg,#75
 @media(max-height:650px){h1{margin:5px 0}section,h2{margin:5px 0}section div{padding:3px}#board{width:min(100%,calc(100dvh - 290px))}}
 @media(orientation:landscape) and (max-height:560px){main{width:min(95vw,880px);display:grid;grid-template-columns:min(48vw,90dvh) 1fr;column-gap:18px;align-items:center}#board{grid-area:1/1/7/2;width:100%}header,section,footer,h1,h2,small{grid-column:2}select{min-width:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#music{min-width:44px;min-height:44px;padding:0 6px;color:#9ef9ed}#music[aria-pressed=false]{color:#b8bbd5}header select{min-width:0}
 </style>
 <main>
-<header><a href=index.html>‹ Arcade</a><select aria-label="Opponent" id=mode><option>Easy</option><option>Normal</option><option>Hard</option><option>Impossible</option><option>2 Players</option></select></header>
+<header><a href=index.html>‹ Arcade</a><select aria-label="Opponent" id=mode><option>Easy</option><option>Normal</option><option>Hard</option><option>Impossible</option><option>2 Players</option></select><button id=music aria-label="Music on; tap to mute" title="Music on/off" aria-pressed="true">♫</button></header>
 <h1>TIC TAC TOE</h1><small>NEON SHOWDOWN</small>
 <section><div><span>X · You</span><b></b></div><div>Draws<b></b></div><div><span>O · CPU</span><b></b></div></section>
 <div id=board><svg viewBox="0 0 300 300"><path pathLength="1" d="M100 12V288 M200 12V288 M12 100H288 M12 200H288"/></svg></div>
 <h2 role=status></h2><footer><span id=streak></span><button id=again>New round</button></footer>
-</main>
+<audio id=tttMusic preload=none loop src="tictactoe-theme.mp3"></audio></main>
 <script>
 const $=s=>document.querySelector(s), mode=$('#mode'), board=$('#board'), statusBox=$('h2')
+const musicBtn=$('#music'),musicAudio=$('#tttMusic')
+let musicOn=true,musicStarted=false
+try{musicOn=localStorage.getItem('ags.ttt.music')!=='off'}catch{}
+musicAudio.volume=.48
+function musicLabel(){musicBtn.textContent=musicOn?'♫':'♫×';musicBtn.setAttribute('aria-pressed',String(musicOn));musicBtn.setAttribute('aria-label',musicOn?'Music on; tap to mute':'Music off; tap to enable');musicBtn.title=musicOn?'Midnight Strategy • tap to mute':'Music off'}
+function musicSync(){if(!musicOn||!musicStarted||document.hidden){musicAudio.pause();return}if(musicAudio.paused)musicAudio.play().catch(()=>{})}
+function musicStart(){musicStarted=true;musicSync()}
+musicBtn.onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('ags.ttt.music',musicOn?'on':'off')}catch{}musicLabel();musicStart()}
+musicLabel();document.addEventListener('visibilitychange',musicSync);window.addEventListener('pagehide',()=>musicAudio.pause())
 const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
 const win=a=>lines.find(l=>a[l[0]]&&l.every(i=>a[i]===a[l[0]]))
 const free=a=>a.flatMap((v,i)=>v?[]:[i])
@@ -87,7 +97,7 @@ function change(){
 }
 function play(i){
  if(!turn||a[i])return
- a[i]=turn;cells[i].className=turn
+ musicStart();a[i]=turn;cells[i].className=turn
  cells[i].innerHTML='<svg viewBox="0 0 100 100">'+(turn==='X'?'<path pathLength="1" d="M19 19L81 81 M81 19L19 81"/>':'<circle pathLength="1" cx="50" cy="50" r="36"/>')+'</svg>'
  const l=win(a)
  if(l||!free(a).length){
@@ -112,5 +122,5 @@ function play(i){
 }
 try{mode.value=localStorage.getItem('ags.ttt.mode')||'Easy'}catch{}
 if(mode.selectedIndex<0)mode.selectedIndex=0
-mode.onchange=change;$('#again').onclick=reset;change()
+mode.onchange=()=>{change();musicStart()};$('#again').onclick=()=>{reset();musicStart()};change()
 </script></html>
