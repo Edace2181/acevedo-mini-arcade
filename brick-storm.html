@@ -10,11 +10,14 @@ article{position:absolute;inset:0;display:grid;align-items:center;background:#03
 small{color:#67eaff;letter-spacing:2px}h1,p{margin:0}h1{font:italic 1000 30px system-ui;letter-spacing:-1px}p,footer{font-size:13px;color:#c2d5ec}#go{color:#21172f;background:linear-gradient(120deg,#ffe987,#ff9a43);font-size:18px;border:none}
 [hidden]{display:none!important}select{width:100%;font-size:16px}
 @media(orientation:landscape){main{display:grid;grid-template-columns:57dvh min(42vw,240px);width:auto;gap:12px}figure{grid-area:1/1/3/2;margin:0}header,footer{flex-direction:column;justify-content:center;gap:12px}article{position:fixed;inset:0;justify-content:center}section{max-width:340px;gap:5px}}
+#music{width:45px;flex:0 0 45px;padding:0 4px;font-size:15px;color:#82f6ff} #music[aria-pressed=false]{color:#aeb9cf}
 </style>
-<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>BRICK <i>STORM</i></b><button id=pause>Pause</button></header>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>BRICK <i>STORM</i></b><button id=music aria-label="Music on; tap to mute" aria-pressed=true title="Music on/off">♫</button><button id=pause>Pause</button></header>
 <figure><canvas width=720 height=1200 aria-label="Brick Storm. Drag to steer, tap to launch."></canvas>
 <article hidden><section><small>ACEVEDO ARCADE</small><h1></h1><p></p><select id=speed aria-label="Ball speed"><option>Chill · 75%</option><option>Classic · 100%</option><option>Turbo · 130%</option></select><select id=stages aria-label="Unlocked stages"></select><button id=go>Resume</button><button id=retry>Restart stage</button></section></article></figure>
 <footer><span id=zone></span><span id=record></span></footer></main>
+<audio id=drive preload=metadata loop src="brick-storm-breaker-drive.mp3"></audio>
+<audio id=rush preload=metadata loop src="brick-storm-tempest-rush.mp3"></audio>
 <script>
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('article'),speed=$('#speed'),stages=$('#stages')
 g.scale(2,2)
@@ -27,6 +30,33 @@ let data={stage:1,open:1,best:0,speed:1}
 try{Object.assign(data,JSON.parse(localStorage.getItem('ags.storm1')))}catch{}
 function save(){try{localStorage.setItem('ags.storm1',JSON.stringify(data))}catch{}}
 let idle=0,n,w,accent,bricks,boss,balls,drops,shots,sparks,enemy,life,score,base=0,x,target,time,state,wide,laser,mag,fire,shield,cool,toast,msg,keys={},aim,held,damage,count
+const tracks=[$('#drive'),$('#rush')],music=$('#music');let musicEnabled=true,musicUnlocked=false,musicCurrent=-1
+try{musicEnabled=localStorage.getItem('ags.storm.music')!=='off'}catch{}
+for(const t of tracks)t.volume=.56
+function musicLabel(){
+ music.textContent=musicEnabled?'♫':'♫×';music.setAttribute('aria-pressed',String(musicEnabled))
+ music.setAttribute('aria-label',musicEnabled?'Music on; tap to mute':'Music off; tap to enable')
+}
+function musicStop(){for(const t of tracks)t.pause()}
+function musicSync(){
+ if(!musicEnabled||!musicUnlocked||document.hidden||state!=='play'){musicStop();return}
+ const next=n%5===0?1:0
+ if(next!==musicCurrent){musicStop();tracks[next].currentTime=0;musicCurrent=next}
+ let a=tracks[next]
+ if(a.paused)a.play().catch(()=>{})
+}
+function musicGesture(){if(!musicUnlocked){musicUnlocked=true;musicSync()}}
+document.addEventListener('pointerup',musicGesture)
+document.addEventListener('keydown',musicGesture)
+document.addEventListener('click',musicGesture)
+music.onclick=()=>{
+ musicEnabled=!musicEnabled;musicUnlocked=true
+ try{localStorage.setItem('ags.storm.music',musicEnabled?'on':'off')}catch{}
+ musicLabel();musicSync()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)musicStop();else musicSync()})
+window.addEventListener('pagehide',musicStop)
+musicLabel()
 function ball(x,y,a){return {x,y,u:Math.sin(a),v:-Math.cos(a),trail:[]}}
 function serve(){
  idle=0;x=target=180;balls=[];enemy=[];shots=[];drops=[];wide=laser=mag=fire=cool=toast=0;shield=false;held=true;aim=.32
@@ -42,12 +72,12 @@ function start(level,points=0){
   bricks.push({x:26+i*44,y:(boss?174:75)+j*23+(!boss?(w*7+Math.round(8*Math.sin(a*w))):0),type,hp:type==='metal'?3:type==='ice'?2:1,col:palette[(j+w)%6]})
  }
  $('#zone').textContent=n+' / 30 · '+worlds[w];$('#record').textContent='Best '+data.best
- speed.selectedIndex=data.speed;save()
+ speed.selectedIndex=data.speed;save();musicSync()
 }
 function panel(s,title,body,label){
  state=s;keys={};menu.hidden=false;$('h1').textContent=title;$('p').textContent=body;$('#go').textContent=label
  stages.replaceChildren(...Array.from({length:data.open},(_,i)=>new Option((i+1)+' · '+worlds[Math.floor(i/5)],i+1)))
- stages.value=n;$('#retry').hidden=s!=='pause'
+ stages.value=n;$('#retry').hidden=s!=='pause';musicSync()
 }
 function pause(){pointer=null;if(state==='play')panel('pause','Paused','Slide to steer. Tap or press Space to launch. Catch capsules for powers. Break the boss and its guards.','Resume')}
 $('#pause').onclick=pause;onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
@@ -55,12 +85,12 @@ speed.onchange=()=>{data.speed=speed.selectedIndex;save()}
 stages.onchange=()=>{$('#go').textContent='Play stage '+stages.value}
 $('#go').onclick=()=>{
  if(+stages.value!==n)return start(+stages.value)
- if(state==='pause'){state='play';menu.hidden=true}
+ if(state==='pause'){state='play';menu.hidden=true;musicSync()}
  else if(state==='clear')start(n+1,score)
  else start(state==='won'?1:n)
 }
 $('#retry').onclick=()=>start(n,base)
-function launch(){if(held&&state==='play'){balls.push(ball(x,506,aim));held=false}}
+function launch(){if(held&&state==='play'){balls.push(ball(x,506,aim));held=false;musicUnlocked=true;musicSync()}}
 let pointer=null
 function steer(e){
  let r=c.getBoundingClientRect();target=(e.clientX-r.left)*360/r.width
