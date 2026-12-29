@@ -11,18 +11,62 @@ section{width:94%;padding:16px;display:grid;gap:12px;text-align:center;backgroun
 h1{margin:0;font:italic 1000 30px system-ui}small{color:#6affe6;letter-spacing:3px}select{width:100%;font-size:16px;background:#14233d}
 [hidden]{display:none!important}
 @media(orientation:landscape) and (max-height:600px){main{width:auto;grid-template-columns:67dvh min(42vw,300px);align-items:center}figure{grid-area:1/1/4/2}header{flex-wrap:wrap}nav{display:grid;grid-template-columns:1fr 1fr}article{position:fixed;z-index:2}section{max-width:330px;gap:5px}}
+#music{min-width:44px;width:44px;padding:0 3px;font-size:15px;color:#91f3ff}#music[aria-pressed=false]{color:#a6b6cc}
 </style>
-<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>PRISM <i>TIDE</i></b><button id=pause>Pause</button></header>
+<main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>PRISM <i>TIDE</i></b><button id=music aria-label="Music on; tap to mute" aria-pressed=true title="Music and chimes on/off">♫</button><button id=pause>Pause</button></header>
 <figure><canvas width=784 height=1120 aria-label="Prism Tide. Match three gems in a line."></canvas>
 <article><section><small>ACEVEDO ARCADE</small><h1>Prism Tide</h1><p id=note>Line up 3 or more matching gems across, down or diagonally. Cycle colors or rotate your stack sideways. Chain clears to multiply your score.</p>
 <p>Clear 24 gems to charge a Tide. Your next stack washes away gems matching its first color (bottom or left).</p>
 <select aria-label="Game speed" id=mode><option>Chill · steady speed</option><option>Classic · speeds up</option></select><button id=go>Play ▸</button><button id=reset hidden>New game</button></section></article></figure>
 <nav><button aria-label=Left>←</button><button aria-label="Cycle gems">↻</button><button aria-label=Right>→</button><button class=rotate aria-label="Rotate stack" title="Rotate vertical or horizontal">Rotate</button><button aria-label=Drop>Drop</button></nav><footer>Slide to move · Tap to cycle · Rotate · Swipe down to drop</footer></main>
+<audio id=theme preload=metadata loop src="prism-tide-crystal-drift.mp3"></audio>
 <script>
 const $=s=>document.querySelector(s),g=$('canvas').getContext('2d'),mode=$('#mode'),panel=$('article')
 g.scale(2,2)
 const hues=[343,176,42,270,99,213],C=7,H=14
 let cols,piece,next,x,y,points,cleared,charge,chain,phase='intro',paused=false,horizontal=false,timer,marks,particles=[],best,lit,bag=[],finger,last=0,banner='',ttl=0
+const theme=$('#theme'),musicBtn=$('#music')
+let musicOn=true,ac=null,audioStarted=false
+try{musicOn=localStorage.getItem('ags.prism.music')!=='off'}catch{}
+theme.volume=.48
+function musicLabel(){
+ musicBtn.textContent=musicOn?'♫':'♫×'
+ musicBtn.setAttribute('aria-pressed',String(musicOn))
+ musicBtn.setAttribute('aria-label',musicOn?'Music on; tap to mute':'Music off; tap to enable')
+}
+function musicSync(){
+ if(!audioStarted||!musicOn||!panel.hidden||document.hidden||paused||phase==='over'){
+  theme.pause();if(ac&&ac.state==='running')ac.suspend().catch(()=>{});return
+ }
+ if(theme.paused)theme.play().catch(()=>{})
+ if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})
+}
+function musicUnlock(){
+ audioStarted=true
+ if(musicOn&&!ac){try{let A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}catch{}}
+ musicSync()
+}
+musicBtn.onclick=()=>{
+ musicOn=!musicOn
+ try{localStorage.setItem('ags.prism.music',musicOn?'on':'off')}catch{}
+ musicLabel();musicUnlock()
+}
+function matchChime(n,special){
+ if(!musicOn||!ac||ac.state!=='running'||document.hidden||paused||!panel.hidden)return
+ const now=ac.currentTime,base=somePitch(n,special)
+ for(let i=0;i<(special?4:Math.min(3,1+n));i++){
+  const start=now+.075*i,o=ac.createOscillator(),gain=ac.createGain()
+  o.type='sine';o.frequency.value=base*[1,1.25,1.5,2][i]
+  gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(.075,start+.012)
+  gain.gain.exponentialRampToValueAtTime(.001,start+.27)
+  o.connect(gain);gain.connect(ac.destination);o.start(start);o.stop(start+.28)
+  o.onended=()=>{o.disconnect();gain.disconnect()}
+ }
+}
+function somePitch(n,special){return special?587.33:440*2**(Math.min(4,n-1)*2/12)}
+musicLabel()
+window.addEventListener('pagehide',()=>{theme.pause();if(ac&&ac.state==='running')ac.suspend().catch(()=>{})})
+document.addEventListener('visibilitychange',musicSync)
 function trio(){
  return Array.from({length:3},()=>{
   if(!bag.length)bag=Array.from({length:18},(_,i)=>i%6)
@@ -39,7 +83,7 @@ function spawn(){
  if(cols[x].length>y){phase='over';show('Harbor full',points+' points · Best '+best,'Play again')}
 }
 function show(title,note,btn){
- panel.hidden=false;$('h1').textContent=title;$('#note').textContent=note;$('#go').textContent=btn;mode.hidden=paused;$('#reset').hidden=!paused;finger=null
+ panel.hidden=false;$('h1').textContent=title;$('#note').textContent=note;$('#go').textContent=btn;mode.hidden=paused;$('#reset').hidden=!paused;finger=null;musicSync()
 }
 function pause(){
  if(!panel.hidden)return
@@ -47,7 +91,7 @@ function pause(){
 }
 function play(){
  if(!paused)init()
- paused=false;panel.hidden=true;last=performance.now()
+ paused=false;panel.hidden=true;last=performance.now();musicUnlock()
 }
 $('#go').onclick=play;$('#reset').onclick=()=>{paused=false;play()};$('#pause').onclick=pause
 onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
@@ -68,7 +112,7 @@ function resolve(tide=false){
   cols.forEach((col,i)=>col.forEach((v,j)=>{if(v===piece[0])marks.add(i*H+j)}))
  }
  if(!marks.size){spawn();return}
- phase='flash';timer=0;chain++
+ phase='flash';timer=0;chain++;matchChime(chain,tide)
  const add=marks.size*10*chain;points+=add;cleared+=marks.size;charge=Math.min(24,charge+marks.size)
  banner=(tide?'TIDE':chain>1?'×'+chain+' CHAIN':'')+' +'+add;ttl=.8
  if(points>best){best=points;try{localStorage.setItem('tide'+mode.value,best)}catch{}}
