@@ -123,7 +123,7 @@ function home(){
  z=min(5,1+(s.open>>2))
  panel('ACEVEDO STUDIOS  ✦  SKYBOUND ADVENTURE','The Stolen Nest','<p>Five brothers. One stolen nest.</p>'+(stored?'':'<p>Storage unavailable · session only</p>'),btn(s.won?'Replay the journey':s.started?'Continue '+num(s.open):'Begin adventure',s.won?'map(0)':s.started?'launch(s.open)':'intro()',true)+line(btn('World map','map()'),btn('Legends','book()'))+(s.won?btn('Family results','results()'):'')+line(btn('Upgrades','shop()'),btn('Arcade',"location.href=&quot;index.html&quot;")),'home')
 }
-function intro(){s.started=true;panel('FEATHERFALL • DAWN','One feather left','<p>Talon took Mama and four eggs. Mango tucked her feather under his wing.</p><p>“Hang on, little brothers. I’m coming.”</p><p>Hold FLAP to climb. Release to drop. Auto-fire aims for you. Tap AUTO to switch to manual. Hold FIRE to shoot.</p>',btn('Follow the feather','launch(0)',true),'intro')}
+function intro(){s.started=true;panel('FEATHERFALL • DAWN','One feather left','<p>Talon took Mama and four eggs. Mango tucked her feather under his wing.</p><p>“Hang on, little brothers. I’m coming.”</p><p>Tap FLAP for one lift. Hold to keep climbing. Auto-fire aims for you. Tap AUTO to switch to manual. Hold FIRE to shoot.</p>',btn('Follow the feather','launch(0)',true),'intro')}
 function map(w=min(4,s.open>>2)){
  z=w+1;let a=''
  for(let j=w*4;j<w*4+4;j++)a+=j>s.open?'<button disabled>'+num(j)+'   ·   Locked</button>':btn(num(j)+'  '+titles[j]+'   '+[0,1,2].map(k=>s.stars[j+'-'+k]?'★':'☆').join(''),'launch('+j+')',j===s.open)
@@ -144,6 +144,7 @@ function press(k){
  if(mode==='charge'&&k===3){held[k]=true;return}
  if(mode!=='play')return
  if(k<2&&s.open>=4&&T-lastDir[k]<.32&&dash<=0){dash=.22;inv=max(inv,.26);p.face=k?1:-1}
+ if(k===2)p.v=-294
  lastDir[k]=T;held[k]=true
 }
 function release(k){held[k]=false;if(mode==='charge'&&k===3){if(charge>=1){mode='strike';beat=0;ui.innerHTML=''}else charge=0}}
@@ -240,7 +241,8 @@ function tick(dt){
  s.secs+=dt;T+=dt;life-=dt;inv-=dt;dash-=dt;cd-=dt;shield-=dt;slow-=dt
  let dir=Number(!!held[1])-Number(!!held[0])
  if(dir)p.face=dir
- p.v=held[2]?max(-218,p.v-dt*1620):min(243,p.v+dt*920)
+ if(held[2]&&p.v>-45)p.v=-294
+ p.v=min(243,p.v+845*dt)
  let a=locks.find(l=>!l.done),limit=a?a.x-24:L-44
  p.x=clamp(p.x+(dash>0?p.face*435:dir*(157+s.gear[2]*9)*(slow>0?.55:1))*dt,arenaLock?L-397:checkpoint*span+32,limit)
  wind=z===3&&!arenaLock?sin(p.x/219)*74:0
