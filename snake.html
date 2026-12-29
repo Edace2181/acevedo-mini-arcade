@@ -26,18 +26,39 @@ main{width:min(100%,calc(100dvh + 296px));grid-template-columns:minmax(0,min(92d
 figure{grid-area:1/1/5/2;width:100%}header,section,nav,footer{grid-column:2}
 header{flex-wrap:wrap}h1{font-size:24px}section{padding:6px 0}b{font-size:19px}small{font-size:9px}nav button{padding:0;min-height:50px}a,#pause,#restart{padding:0 6px;font-size:12px}footer{font-size:12px}
 }
+#mode{pointer-events:auto;font:700 16px system-ui;color:#bceaff;background:#102039;border:1px solid currentColor;border-radius:14px;padding:0 12px;height:44px;max-width:96%;cursor:pointer;color-scheme:dark}
+#mode option{color:white;background:#102039}
+article.ready{padding-bottom:5%}
+@media(max-height:360px),(max-width:350px){article{gap:5px}article.ready{padding-bottom:3%}h2{font-size:24px}}
 </style>
 <main><header><a href="index.html">‹ Arcade</a><h1>SNAKE</h1><button id=restart>Restart</button></header>
 <section><div><small>Score</small><b id=score>000</b></div><div><small>Best</small><b id=best>000</b></div><div><small>Speed</small><b id=speed>1.0×</b></div><button id=pause aria-label="Pause" disabled>II</button></section>
-<figure><canvas width=800 height=800 aria-label="20 by 20 Snake board. Swipe or use the arrow keys."></canvas><article class=ready><small id=reason></small><h2 aria-live=polite></h2><button id=start>Play Snake ▸</button></article></figure>
+<figure><canvas width=800 height=800 aria-label="20 by 20 Snake board. Swipe or use the arrow keys."></canvas><article class=ready><small id=reason></small><h2 aria-live=polite></h2><select id=mode aria-label="Choose Snake speed"><option>Chill · 0.8×</option><option>Classic · 1.0×</option><option>Fast · 1.5×</option><option>Insane · 2.5×</option><option selected>Progressive · 1.0–1.8×</option></select><button id=start>Play Snake ▸</button></article></figure>
 <nav aria-label="Steer"><button aria-label=Left>←</button><button aria-label=Up>↑</button><button aria-label=Down>↓</button><button aria-label=Right>→</button></nav>
 <footer>Swipe or tap arrows · WASD · Space to pause</footer></main>
 <script>
 'use strict'
-const $=x=>document.querySelector(x),canvas=$('canvas'),g=canvas.getContext('2d'),overlay=$('article'),start=$('#start'),pause=$('#pause'),dirs=[[1,0],[0,1],[-1,0],[0,-1]],key='ags.snake.best.1'
+const $=x=>document.querySelector(x),canvas=$('canvas'),g=canvas.getContext('2d'),overlay=$('article'),start=$('#start'),pause=$('#pause'),dirs=[[1,0],[0,1],[-1,0],[0,-1]],base='ags.snake.best.1'
 g.scale(2,2)
 let snake,food,dir,queue,state,delay,elapsed,last=0,prev,record=0,sparks=[],newBest=false
-try{record=Number(localStorage.getItem(key))||0}catch{}
+const picker=$('#mode'), records=new Map()
+let key
+try{picker.selectedIndex=['Chill','Classic','Fast','Insane','Progressive'].indexOf(localStorage.getItem('ags.snake.mode'))}catch{}
+if(picker.selectedIndex<0)picker.selectedIndex=4
+function pace(score){
+ const fixed=[0.8,1,1.5,2.5]
+ return 320/(fixed[picker.selectedIndex]??(1+Math.min(8,Math.floor(score/5))/10))
+}
+function choose(){
+ const name=picker.value.split(' ')[0]
+ key=name==='Progressive'?base:base+'.'+name
+ picker.style.color=['#89ffba','#83dfff','#ffbf70','#ff8595','#ddb1ff'][picker.selectedIndex]
+ $('#speed').previousElementSibling.textContent=name
+ try{localStorage.setItem('ags.snake.mode',name);records.set(key,Number(localStorage.getItem(key))||records.get(key)||0)}catch{}
+ record=records.get(key)||0
+ state='ready';overlay.className='ready';start.textContent='Play Snake ▸';reset();picker.blur()
+}
+picker.onchange=choose
 const pad=x=>String(x).padStart(3,'0')
 function hud(){
  $('#score').textContent=pad(snake.length-1);$('#best').textContent=pad(record);$('#speed').textContent=(320/delay).toFixed(1)+'×'
@@ -50,17 +71,17 @@ function spawn(){
  food=[i%20,Math.floor(i/20),Math.floor(Math.random()*4)]
 }
 function reset(){
- snake=[[10,10]];prev=snake;dir=0;queue=[];delay=320;elapsed=0;sparks=[];newBest=false;spawn();hud()
+ snake=[[10,10]];prev=snake;dir=0;queue=[];delay=pace(0);elapsed=0;sparks=[];newBest=false;spawn();hud()
 }
 function run(d=0){
  reset();dir=d;resume()
 }
 function resume(){
- state='play';last=performance.now();overlay.hidden=true;pause.disabled=false;pause.textContent='II';pause.setAttribute('aria-label','Pause')
+ picker.hidden=true;state='play';last=performance.now();overlay.hidden=true;pause.disabled=false;pause.textContent='II';pause.setAttribute('aria-label','Pause')
 }
 function stop(why){
  const frozen=why==='Paused'
- state=frozen?'pause':'over';overlay.hidden=false;overlay.className=''
+ picker.hidden=frozen;state=frozen?'pause':'over';overlay.hidden=false;overlay.className=''
  $('#reason').textContent=frozen?'Take a breather':newBest?'New best • '+why:why
  $('h2').textContent=frozen?'Paused':'Score '+pad(snake.length-1)
  start.textContent=frozen?'Resume ▸':'Play again ↻';pause.disabled=!frozen;pause.textContent='▸';pause.setAttribute('aria-label','Resume')
@@ -82,8 +103,8 @@ function tick(){
  prev=snake;snake=[[x,y],...snake]
  if(x===food[0]&&y===food[1]){
   for(let i=0;i<13;i++)sparks.push([x*20+10,y*20+10,i*2.4,1])
-  if(snake.length-1>record){newBest=true;record=snake.length-1;try{localStorage.setItem(key,String(record))}catch{}}
-  delay=320 / (1 + Math.min(8, Math.floor((snake.length-1) / 5)) / 10);hud();spawn()
+  if(snake.length-1>record){newBest=true;record=snake.length-1;records.set(key,record);try{localStorage.setItem(key,String(record))}catch{}}
+  delay=pace(snake.length-1);hud();spawn()
  }else snake.pop()
 }
 function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
@@ -147,6 +168,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>drag=null
 document.onkeydown=e=>{
+ if(e.target===picker)return
  if(e.metaKey||e.altKey||e.ctrlKey)return
  const d=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','KeyD','KeyS','KeyA','KeyW'].indexOf(e.code)
  if(d>=0){e.preventDefault();if(!e.repeat)turn(d%4)}
@@ -154,5 +176,5 @@ document.onkeydown=e=>{
 }
 function suspend(){if(state==='play')stop('Paused')}
 window.onblur=suspend;document.onvisibilitychange=()=>{if(document.hidden)suspend()}
-reset();state='ready';requestAnimationFrame(frame)
+choose();requestAnimationFrame(frame)
 </script></html>
