@@ -1,26 +1,116 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tic Tac Toe - Acevedo's Mini Arcade</title>
-<link rel="stylesheet" href="tictactoe.css">
-<link rel="stylesheet" href="style.css">
-</head>
-
-<body class="game-body">
-
-<div class="crt-overlay"></div>
-
-<h1 class="game-title">❌⭕ Tic Tac Toe</h1>
-
-<div id="board"></div>
-
-<h2 id="statusText" class="status">Player X's Turn</h2>
-
-<a href="index.html" class="back-btn neon-box">← Back to Arcade</a>
-
-<script src="tictactoe.js"></script>
-
-</body>
-</html>
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Tic Tac Toe · Neon Showdown | Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 0 25%,#10334b,transparent 55%),radial-gradient(ellipse at 100% 90%,#421743,transparent 60%),#080b1e;color:#f6f8ff;font:700 16px system-ui;--x:#56f7ff;--o:#ff78ba}
+main{width:min(92vw,420px);padding:10px 0;text-align:center}
+header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+a,button,select{color:inherit;text-decoration:none;font:inherit;background:#171e39;border:1px solid #394368;border-radius:14px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+a{display:grid;place-items:center;font-size:14px}select{color-scheme:dark;flex:1}
+h1{font:italic 1000 clamp(29px,6dvh,46px)/1 system-ui;letter-spacing:-2px;margin:15px 0 5px;text-shadow:0 4px #5d4cb3}
+small{display:block;letter-spacing:4px;font-size:11px;color:#bcabff}
+section{margin:16px 0 10px}section div{flex:1;padding:8px 0;background:#0b1127aa;border:1px solid #ffffff22;border-radius:15px;font-size:13px}
+b{display:block;font-size:23px}section div:first-child,.X{color:var(--x)}section div:last-child,.O{color:var(--o)}
+.active{border-color:currentColor;box-shadow:0 0 15px #ffffff12}
+#board{width:min(100%,max(220px,calc(100dvh - 360px)));aspect-ratio:1;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);position:relative;border-radius:20px;background:#080e22;box-shadow:0 12px 34px #0005,inset 0 0 0 1px #ffffff20}
+#board button{border:none;background:transparent;display:grid;place-items:center;padding:0;min-height:0}
+#board button:enabled:active,.lit{background:#ffffff12!important}
+button:disabled{cursor:default;opacity:1}
+svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none;fill:none;stroke:#41537c;stroke-width:2;stroke-linecap:round}
+#board button{position:relative}button svg{width:68%;height:68%;inset:16%;stroke:currentColor;stroke-width:11;filter:drop-shadow(0 0 5px currentColor)}
+path,circle,line{stroke-dasharray:1;animation:draw .32s ease-out both}
+line{stroke:#fff6a4;stroke-width:5;filter:drop-shadow(0 0 5px orange)}
+@keyframes draw{from{stroke-dashoffset:1}}
+h2{font-size:21px;margin:12px 0}
+footer{font-size:14px;color:#c0c8e6}#again{background:linear-gradient(120deg,#75fff0,#8bbdff);color:#091633;font-size:16px;border:none;min-width:45%}
+@media(max-height:650px){h1{margin:5px 0}section,h2{margin:5px 0}section div{padding:3px}#board{width:min(100%,calc(100dvh - 290px))}}
+@media(orientation:landscape) and (max-height:560px){main{width:min(95vw,880px);display:grid;grid-template-columns:min(48vw,90dvh) 1fr;column-gap:18px;align-items:center}#board{grid-area:1/1/7/2;width:100%}header,section,footer,h1,h2,small{grid-column:2}select{min-width:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main>
+<header><a href=index.html>‹ Arcade</a><select aria-label="Opponent" id=mode><option>Easy</option><option>Normal</option><option>Hard</option><option>Impossible</option><option>2 Players</option></select></header>
+<h1>TIC TAC TOE</h1><small>NEON SHOWDOWN</small>
+<section><div><span>X · You</span><b></b></div><div>Draws<b></b></div><div><span>O · CPU</span><b></b></div></section>
+<div id=board><svg viewBox="0 0 300 300"><path pathLength="1" d="M100 12V288 M200 12V288 M12 100H288 M12 200H288"/></svg></div>
+<h2 role=status></h2><footer><span id=streak></span><button id=again>New round</button></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), mode=$('#mode'), board=$('#board'), statusBox=$('h2')
+const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+const win=a=>lines.find(l=>a[l[0]]&&l.every(i=>a[i]===a[l[0]]))
+const free=a=>a.flatMap((v,i)=>v?[]:[i])
+const put=(a,i,p)=>{let b=a.slice();b[i]=p;return b}
+const memo=new Map()
+function value(a,p){
+ if(win(a))return p==='X'?1:-1
+ const moves=free(a)
+ if(!moves.length)return 0
+ const k=a.join('.')+p
+ if(!memo.has(k))memo.set(k,(p==='O'?Math.max:Math.min)(...moves.map(i=>value(put(a,i,p),p==='O'?'X':'O'))))
+ return memo.get(k)
+}
+function cpu(a,d){
+ const moves=free(a),random=()=>moves[Math.floor(Math.random()*moves.length)]
+ if(!d)return random()
+ const finish=p=>moves.find(i=>win(put(a,i,p)))
+ if(d===1)return finish('O')??(Math.random()<.65?finish('X'):undefined)??random()
+ if(d===2)return finish('O')??finish('X')??(!a[4]?4:random())
+ return moves.sort((i,j)=>value(put(a,j,'O'),'X')-value(put(a,i,'O'),'X'))[0]
+}
+const cells=Array.from({length:9},(_,i)=>{
+ const el=document.createElement('button')
+ el.onclick=()=>{if(turn==='X'||local())play(i)}
+ board.append(el);return el
+})
+let a,turn,timer,stats
+const local=()=>mode.selectedIndex===4
+const key=()=>'ags.ttt.'+mode.value
+const label=p=>local()?'Player '+p:p==='X'?'You':'CPU'
+function render(){
+ document.querySelectorAll('section span').forEach((s,i)=>s.textContent=local()?'Player '+(i?'O':'X'):i?'O · CPU':'X · You')
+ document.querySelectorAll('b').forEach((el,i)=>{el.textContent=stats[i];el.parentNode.classList.toggle('active',!!turn&&turn===['X','','O'][i])})
+ $('#streak').textContent=(stats[3]?label(stats[3])+' · ':'')+'Streak '+stats[4]
+ cells.forEach((el,i)=>{el.disabled=!!a[i]||!turn||(!local()&&turn==='O');el.setAttribute('aria-label','Square '+(i+1)+', '+(a[i]||'empty'))})
+ if(turn)statusBox.textContent=local()?label(turn)+'’s turn':turn==='X'?'Your turn · X':'CPU thinking…'
+ $('#again').textContent=turn?'New round':'Play again ↻'
+}
+function reset(){
+ clearTimeout(timer);a=Array(9).fill('');turn='X'
+ board.querySelector('line')?.remove()
+ cells.forEach(el=>{el.className='';el.replaceChildren()});render()
+}
+function change(){
+ stats=[0,0,0,'',0]
+ try{stats=JSON.parse(localStorage.getItem(key()))||stats;localStorage.setItem('ags.ttt.mode',mode.value)}catch{}
+ reset()
+}
+function play(i){
+ if(!turn||a[i])return
+ a[i]=turn;cells[i].className=turn
+ cells[i].innerHTML='<svg viewBox="0 0 100 100">'+(turn==='X'?'<path pathLength="1" d="M19 19L81 81 M81 19L19 81"/>':'<circle pathLength="1" cx="50" cy="50" r="36"/>')+'</svg>'
+ const l=win(a)
+ if(l||!free(a).length){
+  const p=l?turn:''
+  stats[p==='X'?0:p==='O'?2:1]++
+  stats[4]=p?(stats[3]===p?stats[4]+1:1):0;stats[3]=p
+  try{localStorage.setItem(key(),JSON.stringify(stats))}catch{}
+  statusBox.textContent=p?label(p)+(label(p)==='You'?' win!':' wins!'):'It’s a draw!'
+  turn='';render()
+  if(l){
+   l.forEach(i=>cells[i].classList.add('lit'))
+   const line=document.createElementNS('http://www.w3.org/2000/svg','line')
+   line.setAttribute('pathLength',1)
+   ;[l[0],l[2]].forEach((i,n)=>{line.setAttribute('x'+(n+1),50+i%3*100);line.setAttribute('y'+(n+1),50+Math.floor(i/3)*100)})
+   const grid=board.querySelector(':scope > svg');grid.append(line);board.append(grid)
+   if((local()||p==='X')&&typeof addXP==='function')addXP(20)
+  }
+  return
+ }
+ turn=turn==='X'?'O':'X';render()
+ if(!local()&&turn==='O')timer=setTimeout(()=>play(cpu(a,mode.selectedIndex)),430)
+}
+try{mode.value=localStorage.getItem('ags.ttt.mode')||'Easy'}catch{}
+if(mode.selectedIndex<0)mode.selectedIndex=0
+mode.onchange=change;$('#again').onclick=reset;change()
+</script></html>
