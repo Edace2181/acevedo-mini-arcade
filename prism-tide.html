@@ -4,7 +4,7 @@
 main{width:min(96vw,calc((100dvh - 174px)*.7),470px);display:grid;gap:9px;min-width:270px}header,nav{display:flex;gap:6px;align-items:center;justify-content:space-between}
 button,a,select{font:inherit;color:inherit;background:linear-gradient(#283457,#151f40);border:1px solid #52638c;border-radius:13px;min-height:44px;padding:0 9px;display:grid;place-items:center;cursor:pointer;text-decoration:none;touch-action:manipulation;color-scheme:dark}
 b{color:#87fff1;font:italic 1000 clamp(16px,4.6vw,23px) system-ui;letter-spacing:-1px}i{color:white}figure{position:relative;margin:0}canvas{display:block;width:100%;touch-action:none}
-nav button{flex:1;padding:0;min-height:55px;font-size:21px}nav button:nth-child(2),#go{background:linear-gradient(125deg,#99fff6,#48bff6);color:#051a36;border:none}nav button:last-child{background:linear-gradient(125deg,#ffd986,#ff9869);color:#231539;font-size:16px}
+nav button{flex:1;padding:0;min-height:55px;font-size:21px}nav button:nth-child(2),#go{background:linear-gradient(125deg,#99fff6,#48bff6);color:#051a36;border:none}nav button.rotate{background:linear-gradient(125deg,#bdb6ff,#826af1);color:#120f32;border:none;font-size:14px}nav button:last-child{background:linear-gradient(125deg,#ffd986,#ff9869);color:#231539;font-size:16px}
 button:active{transform:scale(.96)}footer,p{font-size:13px;text-align:center;color:#c5d4ec;margin:0}
 article{position:absolute;inset:0;display:grid;place-items:center;background:#070d2380;border-radius:20px}
 section{width:94%;padding:16px;display:grid;gap:12px;text-align:center;background:linear-gradient(150deg,#292457,#0a1730);border:1px solid #817fc6;border-radius:20px;box-shadow:0 10px 36px #01051799}
@@ -14,15 +14,15 @@ h1{margin:0;font:italic 1000 30px system-ui}small{color:#6affe6;letter-spacing:3
 </style>
 <main><header><a href="https://edace2181.github.io/acevedo-mini-arcade/">‹ Arcade</a><b>PRISM <i>TIDE</i></b><button id=pause>Pause</button></header>
 <figure><canvas width=784 height=1120 aria-label="Prism Tide. Match three gems in a line."></canvas>
-<article><section><small>ACEVEDO ARCADE</small><h1>Prism Tide</h1><p id=note>Line up 3 or more matching gems across, down or diagonally. Chain clears to multiply your score.</p>
-<p>Clear 24 gems to charge a Tide. Your next stack washes away every gem matching its bottom color.</p>
+<article><section><small>ACEVEDO ARCADE</small><h1>Prism Tide</h1><p id=note>Line up 3 or more matching gems across, down or diagonally. Cycle colors or rotate your stack sideways. Chain clears to multiply your score.</p>
+<p>Clear 24 gems to charge a Tide. Your next stack washes away gems matching its first color (bottom or left).</p>
 <select aria-label="Game speed" id=mode><option>Chill · steady speed</option><option>Classic · speeds up</option></select><button id=go>Play ▸</button><button id=reset hidden>New game</button></section></article></figure>
-<nav><button aria-label=Left>←</button><button aria-label="Cycle gems">↻</button><button aria-label=Right>→</button><button>Drop</button></nav><footer>Slide to move · Tap to cycle · Swipe down to drop</footer></main>
+<nav><button aria-label=Left>←</button><button aria-label="Cycle gems">↻</button><button aria-label=Right>→</button><button class=rotate aria-label="Rotate stack" title="Rotate vertical or horizontal">Rotate</button><button aria-label=Drop>Drop</button></nav><footer>Slide to move · Tap to cycle · Rotate · Swipe down to drop</footer></main>
 <script>
 const $=s=>document.querySelector(s),g=$('canvas').getContext('2d'),mode=$('#mode'),panel=$('article')
 g.scale(2,2)
 const hues=[343,176,42,270,99,213],C=7,H=14
-let cols,piece,next,x,y,points,cleared,charge,chain,phase='intro',paused=false,timer,marks,particles=[],best,lit,bag=[],finger,last=0,banner='',ttl=0
+let cols,piece,next,x,y,points,cleared,charge,chain,phase='intro',paused=false,horizontal=false,timer,marks,particles=[],best,lit,bag=[],finger,last=0,banner='',ttl=0
 function trio(){
  return Array.from({length:3},()=>{
   if(!bag.length)bag=Array.from({length:18},(_,i)=>i%6)
@@ -35,7 +35,7 @@ function init(){
  spawn()
 }
 function spawn(){
- piece=next;next=trio();x=3;y=11;chain=timer=0;phase='fall';lit=charge>=24;finger=null
+ piece=next;next=trio();x=3;y=11;horizontal=false;chain=timer=0;phase='fall';lit=charge>=24;finger=null
  if(cols[x].length>y){phase='over';show('Harbor full',points+' points · Best '+best,'Play again')}
 }
 function show(title,note,btn){
@@ -43,7 +43,7 @@ function show(title,note,btn){
 }
 function pause(){
  if(!panel.hidden)return
- paused=true;show('Paused','← → move · ↑ cycle · ↓ soft drop · Space drop','Resume')
+ paused=true;show('Paused','← → move · ↑ cycle · X rotate · ↓ soft drop · Space drop','Resume')
 }
 function play(){
  if(!paused)init()
@@ -85,24 +85,47 @@ function tick(dt){
   resolve()
  }else if(phase==='fall'&&timer>=(mode.selectedIndex?Math.max(.24,.8-Math.floor(cleared/30)*.055):1.03))act('down')
 }
+function stackCells(px=x,py=y,side=horizontal){
+ return piece.map((v,j)=>({v,c:side?px+j-1:px,r:side?py:py+j}))
+}
+function canPlace(px,py,side){
+ return stackCells(px,py,side).every(({c,r})=>c>=0&&c<C&&r>=0&&r<H&&r>=cols[c].length)
+}
+function landingRow(){
+ if(!horizontal)return cols[x].length
+ return Math.max(cols[x-1].length,cols[x].length,cols[x+1].length)
+}
+function turnStack(){
+ const side=!horizontal,preferred=side?Math.min(C-2,Math.max(1,x)):x
+ const pivotY=y+(side?1:-1)
+ // Allow wall kicks and a single row upward when rotating just above a pile.
+ for(const row of [pivotY,pivotY+1])for(const col of [preferred,preferred-1,preferred+1]){
+  if(canPlace(col,row,side)){x=col;y=row;horizontal=side;return true}
+ }
+ return false
+}
 function act(a){
  if(!panel.hidden||phase!=='fall')return
  if(a==='cycle')piece.push(piece.shift())
+ if(a==='rotate'){turnStack();return}
  if(a==='left'||a==='right'){
   const n=x+(a==='left'?-1:1)
-  if(cols[n]&&cols[n].length<=y)x=n
+  if(canPlace(n,y,horizontal))x=n
  }
  if(a==='drop'||a==='down'){
   timer=0
-  if(a==='down'&&y>cols[x].length){y--;return}
-  cols[x].push(...piece);resolve(lit)
+  if(a==='down'&&canPlace(x,y-1,horizontal)){y--;return}
+  // On a horizontal landing each gem settles independently down its column.
+  if(!canPlace(x,landingRow(),horizontal))return
+  for(const {v,c} of stackCells(x,landingRow(),horizontal))cols[c].push(v)
+  resolve(lit)
  }
 }
-document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>act(['left','cycle','right','drop'][i]))
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>act(['left','cycle','right','rotate','drop'][i]))
 onkeydown=e=>{
  if(!panel.hidden)return
- let a={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'cycle',Space:'drop'}[e.code]
- if(a){e.preventDefault();if(!e.repeat||!['drop','cycle'].includes(a))act(a)}
+ let a={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'cycle',KeyX:'rotate',Space:'drop'}[e.code]
+ if(a){e.preventDefault();if(!e.repeat||!['drop','cycle','rotate'].includes(a))act(a)}
  if(e.code==="Escape"||e.code==="KeyP"){e.preventDefault();pause()}
 }
 const canvas=$('canvas')
@@ -140,14 +163,18 @@ function gem(x,y,v,alpha=1){
 function draw(){
  g.clearRect(0,0,392,560);box(0,0,280,560,'#080f28',16)
  for(let i=0;i<7;i++){
-  box(1+i*40,2,38,556,x===i&&phase==='fall'?'#284456':'#111a35',8)
+  box(1+i*40,2,38,556,phase==='fall'&&stackCells().some(p=>p.c===i)?'#284456':'#111a35',8)
   for(let j=0;j<14;j++)box(18+i*40,18+j*40,3,3,'#435278',2)
   cols[i].forEach((v,j)=>gem(20+i*40,540-j*40,v,marks.has(i*H+j)&&timer<.16?.25:1))
  }
- if(phase==='fall')piece.forEach((v,j)=>{
-  if(y>cols[x].length)gem(20+x*40,540-(cols[x].length+j)*40,v,.24)
-  gem(20+x*40,540-(y+j)*40,v)
- })
+ if(phase==='fall'){
+  // Ghosts show final settled cells, not a suspended horizontal bridge.
+  stackCells().forEach(({v,c,r},j)=>{
+   const land=cols[c].length+(horizontal?0:j)
+   if(r>land)gem(20+c*40,540-land*40,v,.24)
+   gem(20+c*40,540-r*40,v)
+  })
+ }
  for(let p of particles)box(p.x,p.y,4,4,'hsl('+p.h+' 90% 75%)',2)
  box(290,0,102,560,'#101934',16)
  const label=(s,y)=>txt(s,341,y,12,'#91aecf')
