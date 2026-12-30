@@ -145,7 +145,7 @@ document.addEventListener('click',()=>{if(musicOn&&musicAudio.paused)musicSync(t
 window.addEventListener('pagehide',musicStop)
 const btn=(a,b,h=false)=>'<button '+(h?'class=go ':'')+'onclick="'+b+'">'+a+'</button>',line=(...a)=>'<div class=line>'+a.join('')+'</div>',stamp=()=>Math.floor(s.secs/60)+':'+String(Math.floor(s.secs%60)).padStart(2,'0')
 function panel(tag,name,body,controls,view='map'){
- held={};mode='menu';scene=view;save();musicStop()
+ clearInputs();mode='menu';scene=view;save();musicStop()
  ui.innerHTML='<article><small>'+tag+'</small><h1>'+name+'</h1>'+body+controls+'</article>'
 }
 function home(){
@@ -165,7 +165,7 @@ function buy(j){let n=12*(s.gear[j]+1);if(s.gear[j]<3&&s.cash>=n){s.cash-=n;s.ge
 function shop(){panel('NEST WORKSHOP  •  '+s.cash+' WORMS','Flight gear','<p>Earn worms by clearing patrols and finding hidden caches.</p>'+['Hearts +2','Fire faster','Wing speed'].map((v,j)=>btn(v+'  '+s.gear[j]+'/3  ·  '+(s.gear[j]<3?12*(s.gear[j]+1)+' worms':'MAX'),'buy('+j+')')).join(''),line(btn('Map','map()'),btn('Home','home()')))}
 function say(t){msg=t;life=2}
 function play(){
- mode='play';scene='field';held={};lastDir={};musicSync(true)
+ mode='play';scene='field';clearInputs();musicSync(true)
  ui.innerHTML='<button id=pause onclick="pause()">Ⅱ︎</button><button style="position:absolute;right:3%;top:10%;font-size:11px;padding:4px;min-height:32px" onclick="s.auto=!s.auto;save();this.textContent=s.auto?&quot;AUTO&quot;:&quot;MANUAL&quot;">'+(s.auto?'AUTO':'MANUAL')+'</button><button id=use hidden onclick="inspect()">Inspect</button><nav>'+['◀︎','▶︎','FLAP','FIRE'].map((v,j)=>'<button data-k="'+j+'">'+v+'</button>').join('')+'</nav>'
 }
 function pause(){if(mode==='play')panel(num(i)+'   •   '+stamp(),titles[i],'<p>Camp progress saved. Hold fire to aim. Fly to the marked height to light each ring.</p>',btn('Resume','play()',true)+line(btn('Restart','launch(i,true)'),btn('Map','map(z-1)')),'field')}
@@ -177,13 +177,42 @@ function press(k){
  lastDir[k]=T;held[k]=true
 }
 function release(k){held[k]=false;if(mode==='charge'&&k===3){if(charge>=1){mode='strike';beat=0;ui.innerHTML=''}else charge=0}}
-let pointers=new Map()
-ui.addEventListener('pointerdown',e=>{let v=e.target.dataset.k;if(v==null)return;e.preventDefault();e.target.setPointerCapture(e.pointerId);pointers.set(e.pointerId,+v);press(+v)})
-for(let ev of ['pointerup','pointercancel','lostpointercapture'])ui.addEventListener(ev,e=>{if(pointers.has(e.pointerId)){release(pointers.get(e.pointerId));pointers.delete(e.pointerId)}})
+// Only the last owner of an action releases it (two thumbs or keyboard + touch).
+const inputs=new Map()
+function clearInputs(){
+ inputs.clear()
+ held={}
+ lastDir={}
+}
+function endInput(id){
+ const k=inputs.get(id)
+ if(!inputs.delete(id))return
+ for(const other of inputs.values())if(other===k)return
+ release(k)
+}
+ui.addEventListener('pointerdown',e=>{
+ const v=e.target.dataset.k
+ if(v==null)return
+ e.preventDefault()
+ endInput(e.pointerId)
+ e.target.setPointerCapture(e.pointerId)
+ inputs.set(e.pointerId,+v)
+ press(+v)
+})
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])
+ window.addEventListener(ev,e=>endInput(e.pointerId),true)
+window.addEventListener('pointermove',e=>{
+ const k=inputs.get(e.pointerId)
+ if(k!==0&&k!==1)return
+ const r=e.target.getBoundingClientRect()
+ if(!e.buttons||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)
+  endInput(e.pointerId)
+},true)
 const keys={ArrowLeft:0,KeyA:0,ArrowRight:1,KeyD:1,Space:2,ArrowUp:2,KeyW:2,KeyJ:3,KeyX:3}
-onkeydown=e=>{if(e.repeat)return;if(e.code in keys&&mode!=='menu'){e.preventDefault();press(keys[e.code])}if(e.code==='KeyE')inspect();if(['Escape','KeyP'].includes(e.code))pause()}
-onkeyup=e=>{if(e.code in keys)release(keys[e.code])}
-onblur=()=>{held={};pause()};onpagehide=save
+onkeydown=e=>{if(e.repeat)return;if(e.code in keys&&mode!=='menu'){e.preventDefault();inputs.set(e.code,keys[e.code]);press(keys[e.code])}if(e.code==='KeyE')inspect();if(['Escape','KeyP'].includes(e.code))pause()}
+onkeyup=e=>{endInput(e.code)}
+onblur=()=>{clearInputs();pause()};onpagehide=()=>{clearInputs();save()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()})
 const level=()=>1+Math.floor(s.total/65),maxhp=()=>7+2*s.gear[0]+min(4,level()-1)
 function earn(id,n){let k=i+':'+id;if(s.loot[k])return;s.loot[k]=1;s.cash+=n;s.total+=n;save()}
 let checkpointStart,N,span=1260,checkpoint,locks,rocks,shield,slow,storm
@@ -319,7 +348,7 @@ function tick(dt){
  }
  shots=shots.filter(q=>q.d>0)
  if(boss&&boss.hp<=0){
-  held={};beat=0;shots=[];mode=z===5?'fall':'egg';ui.innerHTML='';return
+  clearInputs();beat=0;shots=[];mode=z===5?'fall':'egg';ui.innerHTML='';return
  }
  if(a&&!items.some(o=>o.j===a.j&&!o.got&&['ring','switch'].includes(o.k))&&(![1,2].includes(a.type)||!foes.some(e=>e.j===a.j&&e.hp>0))){a.done=true;say('Gate open →')}
  if(checkpoint<N&&p.x>=(checkpoint+1)*span+32){checkpoint++;s.cp[i]=checkpoint;p.h=min(maxhp(),p.h+2);save();say('Camp saved')}
