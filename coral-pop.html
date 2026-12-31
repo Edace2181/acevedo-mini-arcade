@@ -1,0 +1,266 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Coral Pop • Acevedo Arcade</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{margin:0;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(ellipse at top,#15466c,#050c22 78%);color:white;font:700 15px system-ui;display:grid;place-items:center;overflow:hidden}
+main{height:100%;width:min(100%,56dvh,490px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:5px}
+header{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px}
+button,a{display:grid;place-items:center;background:#10294c;border:1px solid #5687ad88;color:#eefaff;min-height:44px;min-width:44px;padding:0 11px;font:inherit;border-radius:16px;text-decoration:none;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.96)} b{font:italic 1000 clamp(16px,5vw,23px) system-ui;letter-spacing:-1px;color:#79ffeb;text-shadow:0 3px #116799}b span{color:#ffe472}
+section{position:relative;aspect-ratio:360/620;max-width:100%;min-height:0;max-height:calc(100% - 54px);border-radius:23px;overflow:hidden;box-shadow:0 0 0 1px #58dcec88,0 12px 40px #0005}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#veil{position:absolute;inset:0;background:#02133266;display:grid;place-items:center;padding:5%;overflow:auto}
+#veil:empty{display:none}
+article{width:100%;padding:22px;text-align:center;background:linear-gradient(155deg,#163968fa,#081631fc);border:1px solid #66c5e7;border-radius:24px;box-shadow:0 15px 35px #00133388}
+small{color:#80f9ef;letter-spacing:3px}h1{font-size:clamp(26px,5vh,40px);font-weight:1000;letter-spacing:-1.5px;margin:6px 0;color:#fff3b0;text-shadow:0 4px #b34a66}p{font-weight:500;color:#d3ebff;line-height:1.45;margin:12px 0}
+article button{width:100%;margin-top:10px}article button:first-of-type{background:linear-gradient(115deg,#80ffdb,#65dfff);color:#042848;font-size:18px;border:0;box-shadow:0 4px #187795}
+@media(max-height:520px){main{width:100%;flex-direction:row}header{width:110px;flex-direction:column;gap:12px}section{height:100%;width:auto;min-width:0;max-width:calc((100dvh - 10px)*.58065);max-height:100%}article{padding:8px}p{font-size:12px;margin:4px}small{font-size:9px}article button{margin-top:5px}}
+</style>
+<main><header><a href="index.html">‹ Arcade</a><b>CORAL <span>POP</span></b><button id=sound aria-label="Toggle audio"></button><button id=pause aria-label="Pause">Ⅱ</button></header>
+<section><canvas width=720 height=1240 aria-label="Coral Pop bubble shooter. Aim with arrows and shoot with Space."></canvas><div id=veil></div></section></main>
+<audio loop preload=none src="coral-reef.mp3"></audio>
+<script>
+'use strict'
+const board=document.querySelector('canvas'),ctx=board.getContext('2d'),veil=document.querySelector('#veil'),pauseBtn=document.querySelector('#pause'),soundBtn=document.querySelector('#sound'),theme=document.querySelector('audio')
+ctx.scale(2,2)
+const colors=['#43f4ff','#ff629c','#ffdb46','#8af661','#c195ff'],dark=['#0065bc','#b00956','#df6109','#03836a','#5823bc']
+const names=['Pearl Lagoon','Coral Arch','Seahorse Cove','Tidal Garden','Midnight Reef','Crown Atoll']
+const read=k=>{try{return localStorage.getItem('aa.bubble.'+k)}catch{}}
+function save(k,v){try{localStorage.setItem('aa.bubble.'+k,v)}catch{}}
+let best=Number(read('best'))||0,mute=read('mute')==='1',ac
+function audio(){
+ soundBtn.textContent=mute?'×♫':'♫'
+ soundBtn.setAttribute('aria-pressed',String(!mute))
+ if(mute||mode!=='play'){theme.pause();return}
+ try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
+ theme.volume=.28;theme.play().catch(()=>{})
+}
+function note(hz,to,delay=0){
+ if(!ac||mute)return
+ const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain()
+ o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(to,t+.11)
+ g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18)
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)
+}
+soundBtn.onclick=()=>{mute=!mute;save('mute',+mute);audio()}
+const cells=[]
+for(let r=0;r<12;r++)for(let j=0;j<9-r%2;j++)cells.push({r,x:28+j*38+19*(r%2),y:82+r*33,c:-1})
+const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+for(const a of cells)a.near=cells.filter(b=>b!==a&&d(a,b)<39)
+const alive=()=>cells.filter(a=>a.c>=0)
+function flood(start,color){
+ const group=new Set(start)
+ for(const a of group)for(const b of a.near)if(b.c>=0&&(color===undefined||b.c===color))group.add(b)
+ return group
+}
+let level=0,score=0,combo,shots,current,next,mode='home',angle=0,flight=null,flecks=[],pointer=null,held=new Set(),message='',life=0
+// Sample reachable landing sites so buried colors cannot clog the queue.
+function options(){
+ const old=angle,visible=new Set(),pairs=new Set()
+ for(let i=-28;i<=28;i++){
+  angle=i*.04
+  const slot=trace().target
+  if(slot)for(const b of slot.near)if(b.c>=0){
+   visible.add(b.c)
+   if(b.near.some(a=>a.c===b.c))pairs.add(b.c)
+  }
+ }
+ angle=old
+ return {visible,pairs}
+}
+function pick({visible,pairs},assist=false){
+ const pool=[...(pairs.size&&(assist||Math.random()<.55)?pairs:visible)]
+ return pool[Math.floor(Math.random()*pool.length)]??alive()[0]?.c??0
+}
+function setup(){
+ combo=0;shots=18+level*3;angle=0;flight=null;flecks=[];life=0
+ const n=3+Math.floor(level/2)
+ for(const a of cells){
+  const j=Math.round((a.x-28)/38)
+  a.c=a.r<4+Math.floor(level/2)+(Math.abs(j-4)%3===level%3?1:0)?(Math.floor((j+level)/2)+Math.floor(a.r/2)+level)%n:-1
+ }
+ const opts=options()
+ current=pick(opts,true);next=pick(opts)
+}
+function resetInput(){pointer=null;held.clear()}
+function panel(state,title,copy,actions){
+ resetInput();mode=state;audio()
+ veil.replaceChildren()
+ const box=document.createElement('article')
+ box.innerHTML='<small>ACEVEDO ARCADE</small><h1>'+title+'</h1><p>'+copy+'</p>'
+ for(const [label,fn] of actions){
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;box.append(b)
+ }
+ veil.append(box)
+}
+function play(){veil.replaceChildren();mode='play';audio()}
+function start(){level=score=0;setup();play()}
+function pause(){
+ if(mode!=='play')return
+ panel('pause','Paused',names[level]+' · '+score+' pts',[['Resume',play],['Restart run',()=>panel('confirm','Restart?','Your run will reset. Your best stays.',[['Keep playing',play],['Yes, restart',start]])]])
+}
+pauseBtn.onclick=pause
+function finish(){
+ if(!alive().length){
+  score+=shots*10;record()
+  const last=level===5
+  panel('win',last?'Reef cleared!':'Level clear!',score+' pts · '+shots*10+' bonus for spare shots',[[last?'Play again':'Next · '+names[level+1],last?start:()=>{level++;setup();play()}]])
+ }else if(!shots||alive().some(a=>a.r===11))panel('lose','Run over',(!shots?'Out of shots':'Bubbles reached the line')+' · '+score+' pts',[['Play again',start]])
+}
+function record(){if(score>best){best=score;save('best',best)}}
+// Dots and projectile use the same sampled path, including wall banks.
+function trace(){
+ const path=[],occupied=alive()
+ let x=180,y=542,vx=3*Math.sin(angle),vy=-3*Math.cos(angle)
+ for(let i=0;i<600;i++){
+  x+=vx;y+=vy
+  if(x<28||x>332){x=x<28?56-x:664-x;vx=-vx}
+  const pt={x,y};path.push(pt)
+  const hit=occupied.find(a=>d(a,pt)<=38)
+  if(hit||y<=82){
+   const targets=(hit?hit.near:cells.filter(a=>!a.r)).filter(a=>a.c<0)
+   return {path,target:targets.sort((a,b)=>d(a,pt)-d(b,pt))[0]}
+  }
+ }
+}
+function fire(){
+ if(mode!=='play'||flight)return
+ flight={...trace(),t:0};shots--;note(340,840)
+}
+function burst(a,fall){
+ for(let i=0;i<(fall?1:8);i++)flecks.push({x:a.x,y:a.y,c:a.c,fall,vx:Math.random()*210-105,vy:fall?40:-Math.random()*220,age:0})
+ a.c=-1
+}
+function land(){
+ const a=flight.target;flight=null
+ if(!a){shots=0;finish();return}
+ a.c=current
+ const group=flood([a],current)
+ if(group.size>=3){
+  combo++
+  for(const b of group)burst(b,false)
+  const supported=flood(alive().filter(b=>!b.r))
+  const loose=alive().filter(b=>!supported.has(b))
+  for(const b of loose)burst(b,true)
+  const points=(group.size*10+loose.length*25)*combo
+  score+=points;record();message='+'+points+(combo>1?'   ×'+combo:'')+(loose.length?'   DROP '+loose.length:'');life=1
+  for(let i=0;i<Math.min(5,group.size);i++)note(520+i*100,960+i*160,i*.045)
+ }else{combo=0;note(270,180)}
+ const opts=options()
+ current=alive().some(b=>b.c===next)?next:pick(opts,true)
+ next=pick(opts);finish()
+}
+const clamp=v=>Math.max(-1.13,Math.min(1.13,v))
+function aim(e){
+ const r=board.getBoundingClientRect()
+ angle=clamp(Math.atan2((e.clientX-r.left)*360/r.width-180,Math.max(18,542-(e.clientY-r.top)*620/r.height)))
+}
+board.onpointerdown=e=>{
+ if(mode!=='play'||flight||pointer!==null||e.button!==0)return
+ e.preventDefault();board.setPointerCapture(e.pointerId);pointer=e.pointerId;aim(e)
+}
+board.onpointermove=e=>{if(mode==='play'&&(pointer===e.pointerId||pointer===null&&e.pointerType==='mouse'&&!e.buttons))aim(e)}
+board.onpointerup=e=>{
+ if(pointer!==e.pointerId)return
+ pointer=null
+ const r=board.getBoundingClientRect()
+ if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)return
+ aim(e);fire()
+}
+board.onpointercancel=board.onlostpointercapture=e=>{if(pointer===e.pointerId)pointer=null}
+board.oncontextmenu=e=>e.preventDefault()
+window.onresize=window.onorientationchange=resetInput
+window.onblur=window.onpagehide=()=>{resetInput();pause()}
+document.onvisibilitychange=()=>{if(document.hidden)window.onblur()}
+window.onkeydown=e=>{
+ if(e.repeat)return
+ if(['Escape','KeyP'].includes(e.code)){mode==='pause'?play():pause();return}
+ if(mode!=='play')return
+ if(['ArrowLeft','ArrowRight','Space','Enter'].includes(e.code)){
+  e.preventDefault();held.add(e.code)
+  if(e.code==='Space'||e.code==='Enter')fire()
+  else angle=clamp(angle+(e.code==='ArrowLeft'?-.025:.025))
+ }
+}
+window.onkeyup=e=>held.delete(e.code)
+const C=ctx
+function circle(x,y,r,color){C.fillStyle=color;C.beginPath();C.arc(x,y,r,0,Math.PI*2);C.fill()}
+function label(s,x,y,size,color='#fff'){
+ C.fillStyle=color;C.font='800 '+size+'px system-ui';C.textAlign='center';C.fillText(s,x,y)
+}
+function orb(x,y,c,r=18){
+ const g=C.createRadialGradient(x-r*.28,y-r*.47,1,x,y,r)
+ g.addColorStop(0,'#ffffff');g.addColorStop(.24,colors[c]);g.addColorStop(.76,dark[c]);g.addColorStop(1,colors[c])
+ circle(x,y+2,r+1,'#001337aa');circle(x,y,r,g)
+ C.strokeStyle='#ffffff88';C.lineWidth=1;C.stroke()
+ C.fillStyle='#fffe';C.beginPath();C.ellipse(x-r*.35,y-r*.48,r*.24,r*.12,-.55,0,7);C.fill()
+ label(['●','♥','✦','▲','◆'][c],x,y+r*.35,r*.64,'#ffffffbb')
+}
+function ocean(){
+ const g=C.createLinearGradient(0,0,0,620)
+ ;['#0b708e','#114478','#151c53','#0b1234'].forEach((v,i)=>g.addColorStop(i/3,v))
+ C.fillStyle=g;C.fillRect(0,0,360,620)
+ for(let i=0;i<7;i++){
+  C.fillStyle='#6affff0a';C.beginPath();C.moveTo(i*73,0);C.lineTo(i*73+27,0);C.lineTo(i*73-110,465);C.lineTo(i*73-200,465);C.fill()
+ }
+ for(let j=0;j<2;j++){
+  C.save();if(j){C.translate(360,0);C.scale(-1,1)}
+  for(let i=0;i<12;i++){
+   const x=i*10,y=600+15*Math.sin(i*5),h=133-i*9+29*Math.cos(i*7+j)
+   C.strokeStyle=['#137387','#365bb1','#954f99','#205392'][i%4];C.lineCap='round';C.lineWidth=6
+   C.beginPath();C.moveTo(x,y);C.bezierCurveTo(x-15,y-h*.4,x+26,y-h*.7,x+8,y-h);C.stroke()
+   for(let k=0;k<4;k++){
+    const a=x+6,b=y-h*.25-k*h*.15
+    C.beginPath();C.moveTo(a,b);C.quadraticCurveTo(a+18,b,a+15,b-15);C.stroke()
+   }
+  }
+  for(let i=0;i<16;i++)circle(i*10,590+14*Math.sin(i)+i*2,27,i%2?'#102953':'#0c2044')
+  C.restore()
+ }
+}
+ocean()
+const bg=document.createElement('canvas');bg.width=720;bg.height=1240;bg.getContext('2d').drawImage(board,0,0)
+let last=0,t=0
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now
+ if(mode==='play'){
+  t+=dt;life-=dt
+  angle=clamp(angle+dt*1.35*(Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))))
+  if(flight&&(flight.t+=dt*310)>=flight.path.length)land()
+  for(const f of flecks){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=900*dt;f.age+=dt}
+  flecks=flecks.filter(f=>f.y<640&&f.age<(f.fall?1.4:.42))
+ }
+ C.drawImage(bg,0,0,360,620)
+ for(let i=0;i<38;i++){
+  circle((i*151)%360,620-(i*91+t*(9+i%9))%620,1+i%5,'#8cffff0b');C.strokeStyle='#bbffff35';C.lineWidth=.8;C.stroke()
+ }
+ C.fillStyle='#041533bb';C.fillRect(0,0,360,60)
+ label('SCORE',51,20,10,'#8eefff');label(score,51,43,19)
+ label('LEVEL '+(level+1)+' / 6',180,20,11,'#80ffdc');label(names[level],180,42,15)
+ label('BEST',309,20,10,'#ffdf86');label(best,309,43,19)
+ C.fillStyle='#ff8fad99';for(let i=12;i<350;i+=13)C.fillRect(i,428,7,2)
+ for(const a of alive())orb(a.x,a.y,a.c)
+ if(flight){
+  const a=flight.path[Math.floor(flight.t)];orb(a.x,a.y,current)
+ }else if(mode==='play'){
+  const {path,target}=trace()
+  for(let i=10;i<path.length;i+=5)circle(path[i].x,path[i].y,2.4,colors[current])
+  if(target){C.globalAlpha=.45;orb(target.x,target.y,current);C.globalAlpha=1}
+ }
+ for(const f of flecks){
+  if(f.fall)orb(f.x,f.y,f.c)
+  else circle(f.x,f.y,4*(1-f.age/.42),colors[f.c])
+ }
+ if(life>0)label(message,180,464,19,'#ffed89')
+ C.save();C.translate(180,542);C.rotate(angle)
+ circle(0,0,37,'#071432');circle(0,0,34,'#3b89ac');circle(0,0,31,'#0e315b')
+ C.fillStyle='#ffe182';C.beginPath();C.moveTo(-9,-30);C.lineTo(0,-46);C.lineTo(9,-30);C.fill();C.restore()
+ if(!flight)orb(180,542,current,24)
+ label('NEXT',80,519,11,'#c7fbff');orb(80,546,next,15)
+ label('SHOTS',280,519,11,'#c7fbff');label(shots,280,555,27,shots<5?'#ff8c98':'#fff')
+ label(combo>1?'COMBO ×'+combo:matchMedia('(pointer:fine)').matches?'Aim ← →   ·   Space to shoot':'Drag to aim  ·  Release to shoot',180,602,13,'#9fefed')
+ requestAnimationFrame(frame)
+}
+setup()
+panel('home','Coral Pop','Match 3 or more of one color. Bank shots off the walls and drop loose bubbles for bonus points. Clear all six reefs before you run out of shots.',[['Dive in  ›',play]])
+requestAnimationFrame(frame)
+</script></html>
