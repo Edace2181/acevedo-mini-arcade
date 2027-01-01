@@ -1,7 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Coral Pop • Acevedo Arcade</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-body{margin:0;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(ellipse at top,#15466c,#050c22 78%);color:white;font:700 15px system-ui;display:grid;place-items:center;overflow:hidden}
+body{grid-template:100% / 100%;margin:0;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(ellipse at top,#15466c,#050c22 78%);color:white;font:700 15px system-ui;display:grid;place-items:center;overflow:hidden}
 main{height:100%;width:min(100%,56dvh,490px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:5px}
 header{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px}
 button,a{display:grid;place-items:center;background:#10294c;border:1px solid #5687ad88;color:#eefaff;min-height:44px;min-width:44px;padding:0 11px;font:inherit;border-radius:16px;text-decoration:none;cursor:pointer;touch-action:manipulation}
@@ -24,6 +24,26 @@ article button:disabled{opacity:.55}
 #powers button:disabled{opacity:.45}
 article{max-height:100%;overflow:auto}article strong{color:#78ffe6}
 @media(max-height:520px){#powers button{font-size:10px}article{padding:6px}}
+/* Use the safe content box, with side controls only when both rails fit. */
+@media (min-width:600px) and (min-height:521px) and (any-pointer:coarse){
+
+ main{width:100%;min-height:0;min-width:0;--usable:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 10px)}
+ section{flex:none;width:min(100%,calc((var(--usable) - 50px)*18/31));max-height:none;height:auto}
+ header{max-width:calc((var(--usable) - 50px)*18/31)}
+ #powers button{font-size:clamp(14px,1.8dvh,20px)}
+ article{font-size:clamp(15px,1.8dvh,21px)}
+}
+@media (min-width:700px) and (min-height:521px) and (min-aspect-ratio: 4/5) and (any-pointer:coarse){
+ main{display:grid;grid-template:1fr 1fr / 1fr min(calc(100% - 148px),calc(var(--usable)*18/31)) 1fr;gap:10px;align-items:center}
+ header{display:contents}
+ section{grid-area:1/2/3/3;width:100%;align-self:center}
+ header a,header button{width:min(90px,100%);min-width:0;min-height:54px;padding:0;font-size:15px}
+ header b{grid-area:1/1;place-self:end end;text-align:center;font-size:19px}
+ header span{display:block}
+ header a{grid-area:2/1;place-self:start end}
+ #pause{grid-area:1/3;place-self:end start;font-size:22px}
+ #sound{grid-area:2/3;place-self:start start;font-size:20px}
+}
 </style>
 <main><header><a href="index.html">‹ Arcade</a><b>CORAL <span>POP</span></b><button id=sound aria-label="Toggle audio"></button><button id=pause aria-label="Pause">Ⅱ</button></header>
 <section><canvas width=720 height=1240 aria-label="Coral Pop bubble shooter. Aim with arrows and shoot with Space."></canvas><button id=swap aria-label="Swap current and next bubble (S)"></button><div id=powers><button></button><button></button></div><div id=veil></div></section></main>
