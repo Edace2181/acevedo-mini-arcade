@@ -159,11 +159,11 @@ function box(x,y,w,h,col,r=0,glow=0){
  g.shadowBlur=glow;g.shadowColor=col;g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();g.shadowBlur=0
 }
 function text(s,x,y,size,col){
- g.save();g.translate(x,y);if(wide)g.rotate(Math.PI/2)
+ g.save();g.translate(x,y);if(wide)g.rotate(-Math.PI/2)
  g.textAlign='center';g.textBaseline='middle';g.font='900 '+size+'px system-ui';g.fillStyle=col;g.fillText(s,0,0);g.restore()
 }
 function draw(){
- g.setTransform(2,0,0,2,0,0);if(wide){g.translate(660,0);g.rotate(-Math.PI/2)}
+ g.setTransform(2,0,0,2,0,0);if(wide){g.translate(660,0);g.rotate(Math.PI/2)}
  const hot=hits>=20,accent=hot?'#ffbd55':'#9d82ff'
  let bg=g.createLinearGradient(0,0,0,660)
  bg.addColorStop(0,'#351535');bg.addColorStop(.5,hot?'#412138':'#0b1129');bg.addColorStop(1,'#0b3847')
